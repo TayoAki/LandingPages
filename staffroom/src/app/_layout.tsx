@@ -19,7 +19,6 @@ export default function RootLayout() {
               <Stack.Screen name="rate/[id]" options={{ gestureEnabled: false }} />
               <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />
               <Stack.Screen name="new-post" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="report" options={{ presentation: 'modal' }} />
               <Stack.Screen name="checkin" options={{ presentation: 'modal' }} />
             </Stack>
           ) : (

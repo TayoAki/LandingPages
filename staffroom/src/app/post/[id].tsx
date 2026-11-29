@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { REPORT_REASONS } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
 import { ago } from '@/lib/time';
-import { Avatar, Button, Empty, H2, P, Row, Screen, Sheet, Toast, useToast } from '@/lib/ui';
+import { Avatar, Button, CrisisBanner, Empty, H2, P, Row, Screen, Sheet, Toast, useToast } from '@/lib/ui';
 
 // Flow 11 (read, support, reply) and the entry point to Flow 12 (report or block).
 export default function PostScreen() {
@@ -16,13 +17,26 @@ export default function PostScreen() {
   const upvoted = useStore((s) => s.upvoted.includes(id));
   const reported = useStore((s) => s.reported);
   const blocked = useStore((s) => s.blocked);
-  const { toggleUpvote, addReply, block } = useStore.getState();
+  const { toggleUpvote, addReply, block, report } = useStore.getState();
   const [text, setText] = useState('');
   const [target, setTarget] = useState<{ id: string; author: string; kind: 'post' | 'reply' } | null>(null);
   const [confirmBlock, setConfirmBlock] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [safety, setSafety] = useState(false);
   const toast = useToast();
+  const closeSafety = () => { setSafety(false); if (reported.includes(id)) router.back(); };
+  const closeMenu = () => { setTarget(null); setReporting(false); };
+  const sendReport = (reason: string) => {
+    const t = target!;
+    report(t.id);
+    closeMenu();
+    if (reason === REPORT_REASONS[0]) setSafety(true);
+    // A reported post is hidden, so leave it. A reported reply just disappears from the list.
+    if (t.kind === 'post' && reason !== REPORT_REASONS[0]) router.back();
+    else toast.show(t.kind === 'post' ? 'Post has been reported' : 'Reply has been reported');
+  };
 
-  if (!post) {
+  if (!post || (reported.includes(id) && !safety)) {
     return (
       <Screen back>
         <Empty icon="chatbubble-outline" title="Post not found" body="It may have been removed by a moderator." />
@@ -109,27 +123,33 @@ export default function PostScreen() {
         </View>
       ))}
 
-      <Sheet visible={!!target} onClose={() => setTarget(null)}>
-        <View>
-          <Row
-            icon="flag-outline"
-            label={`Report ${target?.kind ?? 'post'}`}
-            detail="A moderator reviews every report"
-            onPress={() => {
-              const t = target!;
-              setTarget(null);
-              router.push({ pathname: '/report', params: { targetId: t.id, author: t.author, kind: t.kind } });
-            }}
-          />
-          <Row
-            icon="eye-off-outline"
-            label={`Block ${target?.author ?? ''}`}
-            detail="You will no longer see anything they write"
-            danger
-            last
-            onPress={() => { setConfirmBlock(target!.author); setTarget(null); }}
-          />
-        </View>
+      {/* Flow 12: report in two taps (menu, then reason) with a toast, or block. */}
+      <Sheet visible={!!target} onClose={closeMenu} title={reporting ? `Why are you reporting this ${target?.kind}?` : undefined}>
+        {reporting ? (
+          <View>
+            {REPORT_REASONS.map((r, i) => (
+              <Row key={r} label={r} last={i === REPORT_REASONS.length - 1} onPress={() => sendReport(r)} />
+            ))}
+          </View>
+        ) : (
+          <View>
+            <Row icon="flag-outline" label={`Report ${target?.kind ?? 'post'}`} detail="Anonymous. A moderator reviews every report" onPress={() => setReporting(true)} />
+            <Row
+              icon="eye-off-outline"
+              label={`Block ${target?.author ?? ''}`}
+              detail="You will no longer see anything they write"
+              danger
+              last
+              onPress={() => { setConfirmBlock(target!.author); closeMenu(); }}
+            />
+          </View>
+        )}
+      </Sheet>
+
+      <Sheet visible={safety} onClose={closeSafety} title="Thank you for looking out for them">
+        <P dim>Safety reports go to the front of the moderator queue. Moderators are not an emergency service. If someone is in immediate danger, call 911 or 988.</P>
+        <CrisisBanner />
+        <Button kind="secondary" label="Close" onPress={closeSafety} />
       </Sheet>
 
       <Sheet visible={!!confirmBlock} onClose={() => setConfirmBlock(null)} title={`Block ${confirmBlock}?`}>

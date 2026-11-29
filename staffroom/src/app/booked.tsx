@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Platform, View } from 'react-native';
 
+import { Mug } from '@/lib/art';
 import { SESSION_MINUTES } from '@/lib/config';
 import { therapistById } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { whenLabel } from '@/lib/time';
-import { Button, Card, H1, IconBadge, P, Row, Screen, Toast, useToast } from '@/lib/ui';
+import { Button, Card, H1, P, Row, Screen, Toast, useToast } from '@/lib/ui';
 
 // Flow 6, step 3: booked.
 export default function Booked() {
@@ -35,7 +36,7 @@ export default function Booked() {
       footer={<Button label="Done" onPress={() => router.dismissTo('/(tabs)/therapy')} />}>
       <Toast text={toast.text} />
       <View style={{ alignItems: 'center', gap: 12, marginTop: 16 }}>
-        <IconBadge icon="checkmark" size={64} tint={c.primary} color="#fff" />
+        <Mug size={120} mood="wave" />
         <H1 style={{ textAlign: 'center' }}>You are booked</H1>
         <P dim style={{ textAlign: 'center' }}>
           {whenLabel(session.start)} with {t.name}. The event title on your calendar will not mention therapy.

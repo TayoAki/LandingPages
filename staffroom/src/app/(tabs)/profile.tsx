@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { APP_NAME, INCLUDED_SESSIONS, PRICE_MONTHLY } from '@/lib/config';
+import { Mug } from '@/lib/art';
+import { INCLUDED_SESSIONS } from '@/lib/config';
 import { sessionsLeft, useStore } from '@/lib/store';
+import { c, radius } from '@/lib/theme';
 import { longDate } from '@/lib/time';
-import { Avatar, Button, Card, H1, Label, P, Row, Screen, Sheet } from '@/lib/ui';
+import { Button, H1, P, Row, Screen, Sheet } from '@/lib/ui';
 
-// Flow 17 hub: account, subscription, notifications, privacy.
+// Flow 17 hub: one plain settings list under a membership card.
 export default function Profile() {
   const account = useStore((s) => s.account);
   const sub = useStore((s) => s.sub);
@@ -18,50 +20,42 @@ export default function Profile() {
   const [confirm, setConfirm] = useState(false);
   if (!account) return null;
 
-  const subValue =
-    sub.status === 'trial' ? 'Free trial' : sub.status === 'active' ? `$${PRICE_MONTHLY}/month` : sub.status === 'canceled' ? 'Ending' : 'None';
-  const subDetail =
+  const left = sessionsLeft(sessions);
+  const status =
     sub.status === 'canceled' && sub.endsAt
       ? `Access until ${longDate(sub.endsAt)}`
       : sub.renewsAt
-        ? `${sub.status === 'trial' ? 'First charge' : 'Renews'} ${longDate(sub.renewsAt)}`
-        : undefined;
+        ? `${sub.status === 'trial' ? 'Free trial. First charge' : 'Renews'} ${longDate(sub.renewsAt)}`
+        : '';
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 8 }}>
-        <Avatar name={account.name} size={64} />
-        <View style={{ flex: 1 }}>
-          <H1 style={{ fontSize: 24, lineHeight: 30 }}>{account.name}</H1>
-          <P small dim>{account.email}</P>
-          {quiz.role ? <P small dim>{quiz.role}</P> : null}
-        </View>
+      <View style={{ marginTop: 8 }}>
+        <H1>{account.name}</H1>
+        <P small dim>
+          {account.email}
+          {quiz.role ? ` · ${quiz.role}` : ''}
+        </P>
       </View>
 
-      <Card>
-        <Label>Membership</Label>
-        <View>
-          <Row icon="card-outline" label={`${APP_NAME} Monthly`} detail={subDetail} value={subValue} onPress={() => router.push('/subscription')} />
-          <Row icon="ticket-outline" label="Sessions this month" value={`${sessionsLeft(sessions)} of ${INCLUDED_SESSIONS} left`} last />
+      <View style={{ backgroundColor: c.primary, borderRadius: radius.lg, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ color: '#fff', fontSize: 19, fontWeight: '700' }}>
+            {left} of {INCLUDED_SESSIONS} sessions left
+          </Text>
+          <Text style={{ color: '#CFE3D9', fontSize: 14, lineHeight: 19 }}>{status}</Text>
         </View>
-      </Card>
+        <Mug size={84} tint="#2F7A63" mood="happy" />
+      </View>
 
-      <Card>
-        <Label>Settings</Label>
-        <View>
-          <Row icon="notifications-outline" label="Notifications" onPress={() => router.push('/notifications')} />
-          <Row icon="lock-closed-outline" label="Privacy and data" detail={handle ? `Posting in groups as ${handle}` : undefined} onPress={() => router.push('/privacy')} />
-          <Row icon="stats-chart-outline" label="Mood history" last onPress={() => router.push('/mood')} />
-        </View>
-      </Card>
-
-      <Card>
-        <Label>Support</Label>
-        <View>
-          <Row icon="medkit-outline" label="Crisis help" detail="Hotlines open 24/7" onPress={() => router.push('/crisis')} />
-          <Row icon="log-out-outline" label="Log out" last onPress={() => setConfirm(true)} />
-        </View>
-      </Card>
+      <View>
+        <Row icon="notifications-outline" label="Notifications" onPress={() => router.push('/notifications')} />
+        <Row icon="card-outline" label="Manage subscription" onPress={() => router.push('/subscription')} />
+        <Row icon="lock-closed-outline" label="Privacy and data" detail={handle ? `Posting in groups as ${handle}` : undefined} onPress={() => router.push('/privacy')} />
+        <Row icon="stats-chart-outline" label="Mood history" onPress={() => router.push('/mood')} />
+        <Row icon="medkit-outline" label="Crisis help" detail="Hotlines open 24/7" onPress={() => router.push('/crisis')} />
+        <Row icon="log-out-outline" label="Log out" last onPress={() => setConfirm(true)} />
+      </View>
 
       <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Log out?">
         <P dim>Your sessions, groups and check-ins stay saved to your account.</P>

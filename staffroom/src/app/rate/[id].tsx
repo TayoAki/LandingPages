@@ -1,104 +1,116 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { Portrait, Sunrise } from '@/lib/art';
 import { therapistById } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
-import { Avatar, Button, Card, Chip, Chips, CrisisBanner, Field, H1, IconBadge, P, Screen } from '@/lib/ui';
+import { Button, Card, Chip, Chips, CrisisBanner, Field, H1, P, Screen } from '@/lib/ui';
 
+const FACES = [
+  { v: 1, emoji: '😭', label: 'Bad' },
+  { v: 2, emoji: '😟', label: 'Not great' },
+  { v: 3, emoji: '😐', label: 'Okay' },
+  { v: 4, emoji: '🙂', label: 'Good' },
+  { v: 5, emoji: '🤩', label: 'Great' },
+];
 const GOOD = ['Felt heard', 'Practical advice', 'Understood teaching', 'Good use of 15 minutes', 'Easy to talk to'];
 const BAD = ['Felt rushed', 'Did not get teaching', 'Too generic', 'Connection problems', 'Not the right fit'];
-const WORDS = ['', 'Not good', 'Could be better', 'It was okay', 'Good', 'Really helpful'];
 
-// Flow 9: rate the session, then prompt for the next one.
+// Flow 9: three short steps. Pick a face, optionally say more, then the next action.
 export default function Rate() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useStore((s) => s.sessions.find((x) => x.id === id));
   const rate = useStore((s) => s.rateSession);
-  const [stars, setStars] = useState(session?.rating ?? 0);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [score, setScore] = useState(session?.rating ?? 0);
   const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
-  const [done, setDone] = useState(false);
   const t = session ? therapistById(session.therapistId) : undefined;
   if (!session || !t) return null;
   const first = t.name.split(' ')[0];
   const home = () => router.dismissTo('/(tabs)');
+  const save = () => { rate(session.id, score, tags, note.trim()); setStep(2); };
+  const low = score <= 2;
 
-  if (done) {
-    const low = stars <= 2;
+  if (step === 0) {
     return (
-      <Screen
-        close
-        onBack={home}
-        footer={
-          <>
-            <Button
-              label={low ? 'Find a different therapist' : `Book your next session with ${first}`}
-              onPress={() => { home(); router.push(low ? '/(tabs)/therapy' : `/therapist/${t.id}`); }}
-            />
-            <Button kind="ghost" label="Not now" onPress={home} />
-          </>
-        }>
-        <View style={{ alignItems: 'center', gap: 12, marginTop: 24 }}>
-          <IconBadge icon="heart" size={64} tint={c.accentSoft} color={c.accent} />
-          <H1 style={{ textAlign: 'center' }}>{low ? 'Thank you for telling us' : 'Thank you'}</H1>
-          <P dim style={{ textAlign: 'center' }}>
-            {low
-              ? 'Not every therapist is the right fit, and that is not on you. A different match often makes all the difference.'
-              : `Showing up for yourself is the hard part. Most teachers feel the biggest shift when they see the same therapist again within two weeks.`}
-          </P>
+      <Screen close onBack={home} footer={<Button label="Done" disabled={!score} onPress={() => setStep(1)} />}>
+        <View style={{ alignItems: 'center', gap: 12, marginTop: 16 }}>
+          <Portrait id={t.id} size={88} />
+          <H1 style={{ textAlign: 'center' }}>How was your session?</H1>
+          <P small dim style={{ textAlign: 'center' }}>Private. {first} sees feedback only in summary, never with your name.</P>
         </View>
-        <Card tint={c.primarySoft}>
-          <P style={{ fontWeight: '700' }}>Something for right now</P>
-          <P small dim>A session can stir things up. A two-minute reset helps before you head back.</P>
-          <Button small kind="secondary" label="Open Tools" onPress={() => { home(); router.push('/(tabs)/tools'); }} />
-        </Card>
-        <CrisisBanner />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+          {FACES.map((f) => {
+            const on = score === f.v;
+            return (
+              <Pressable key={f.v} accessibilityRole="button" accessibilityLabel={f.label} accessibilityState={{ selected: on }} onPress={() => { setScore(f.v); setTags([]); }} style={{ alignItems: 'center', gap: 6, opacity: score && !on ? 0.45 : 1 }}>
+                <Text style={{ fontSize: on ? 52 : 44 }}>{f.emoji}</Text>
+                <Text style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? c.primary : c.sub }}>{f.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Screen>
     );
   }
 
-  const options = stars >= 4 ? GOOD : BAD;
+  if (step === 1) {
+    const options = score >= 4 ? GOOD : BAD;
+    return (
+      <Screen
+        back
+        onBack={() => setStep(0)}
+        footer={
+          <>
+            <Button label="Save" onPress={save} />
+            <Button kind="ghost" small label="Skip" onPress={save} />
+          </>
+        }>
+        <H1>Do you have anything to add?</H1>
+        <View style={{ gap: 10 }}>
+          <P style={{ fontWeight: '700' }}>{score >= 4 ? 'What worked?' : 'What got in the way?'}</P>
+          <Chips>
+            {options.map((o) => (
+              <Chip key={o} label={o} active={tags.includes(o)} onPress={() => setTags(tags.includes(o) ? tags.filter((x) => x !== o) : [...tags, o])} />
+            ))}
+          </Chips>
+        </View>
+        <Field multiline value={note} onChangeText={setNote} placeholder="In your own words (optional)" accessibilityLabel="Anything to add" />
+      </Screen>
+    );
+  }
 
   return (
     <Screen
       close
       onBack={home}
       footer={
-        <Button
-          label="Send feedback"
-          disabled={!stars}
-          onPress={() => { rate(session.id, stars, tags, note.trim()); setDone(true); }}
-        />
-      }>
-      <View style={{ alignItems: 'center', gap: 10, marginTop: 8 }}>
-        <Avatar name={t.name} size={72} />
-        <H1 style={{ textAlign: 'center' }}>How was your session with {first}?</H1>
-        <P small dim style={{ textAlign: 'center' }}>Your rating is private. {first} sees feedback only in summary, never with your name.</P>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`} accessibilityState={{ selected: stars === n }} hitSlop={4} onPress={() => { setStars(n); setTags([]); }}>
-            <Ionicons name={n <= stars ? 'star' : 'star-outline'} size={44} color={n <= stars ? c.sun : c.faint} />
-          </Pressable>
-        ))}
-      </View>
-      {stars ? (
         <>
-          <P style={{ textAlign: 'center', fontWeight: '700' }}>{WORDS[stars]}</P>
-          <View style={{ gap: 10 }}>
-            <P style={{ fontWeight: '700' }}>{stars >= 4 ? 'What worked?' : 'What got in the way?'}</P>
-            <Chips>
-              {options.map((o) => (
-                <Chip key={o} label={o} active={tags.includes(o)} onPress={() => setTags(tags.includes(o) ? tags.filter((x) => x !== o) : [...tags, o])} />
-              ))}
-            </Chips>
-          </View>
-          <Field multiline value={note} onChangeText={setNote} placeholder="Anything to add? (optional)" accessibilityLabel="Anything to add" />
+          <Button
+            label={low ? 'Find a different therapist' : `Book your next session with ${first}`}
+            onPress={() => { home(); router.push(low ? '/(tabs)/therapy' : `/therapist/${t.id}`); }}
+          />
+          <Button kind="ghost" label="Not now" onPress={home} />
         </>
-      ) : null}
+      }>
+      <View style={{ alignItems: 'center', gap: 12, marginTop: 24 }}>
+        <Sunrise size={210} />
+        <H1 style={{ textAlign: 'center' }}>{low ? 'Thank you for telling us' : 'Thank you for that'}</H1>
+        <P dim style={{ textAlign: 'center' }}>
+          {low
+            ? 'Not every therapist is the right fit, and that is not on you. A different match often makes all the difference.'
+            : 'Showing up for yourself is the hard part. Seeing the same therapist again within two weeks tends to help most.'}
+        </P>
+      </View>
+      <Card tint={c.primarySoft}>
+        <P style={{ fontWeight: '700' }}>Something for right now</P>
+        <P small dim>A session can stir things up. A two-minute reset helps before you head back.</P>
+        <Button small kind="secondary" label="Open Tools" onPress={() => { home(); router.push('/(tabs)/tools'); }} />
+      </Card>
+      <CrisisBanner />
     </Screen>
   );
 }

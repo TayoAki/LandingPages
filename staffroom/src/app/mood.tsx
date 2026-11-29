@@ -1,15 +1,18 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { Mug } from '@/lib/art';
 import { MOODS } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { DAY, dayLabel, startOfDay, timeLabel } from '@/lib/time';
-import { Button, Card, Chip, Chips, Empty, H1, H2, P, Screen } from '@/lib/ui';
+import { Button, Card, Chip, Chips, H1, H2, P, Screen } from '@/lib/ui';
 
 // Flow 14, step 2: the week's trend and what tends to drive it.
 export default function MoodHistory() {
   const moods = useStore((s) => s.moods);
+  const [view, setView] = useState<'week' | 'month'>('week');
   const today = startOfDay(new Date()).getTime();
   const days = Array.from({ length: 7 }, (_, i) => {
     const from = today - (6 - i) * DAY;
@@ -31,10 +34,26 @@ export default function MoodHistory() {
   const lowDays = logged.filter((d) => d.mood! <= 2).length;
   const BAR = 120;
 
+  // Month calendar: one cell per day, showing that day's last check-in.
+  const now = new Date(today);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const lead = (monthStart.getDay() + 6) % 7; // Monday first
+  const byDay: Record<number, number> = {};
+  moods.forEach((m) => {
+    const d = new Date(m.at);
+    if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) byDay[d.getDate()] = m.mood;
+  });
+  const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+
   return (
     <Screen back title="Your week" footer={<Button label="Check in now" onPress={() => router.push('/checkin')} />}>
       {moods.length === 0 ? (
-        <Empty icon="stats-chart-outline" title="No check-ins yet" body="Check in once a day and your week will take shape here." />
+        <View style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
+          <Mug size={120} mood="calm" />
+          <H2 style={{ textAlign: 'center' }}>No check-ins yet</H2>
+          <P dim style={{ textAlign: 'center' }}>Check in once a day and your week will take shape here.</P>
+        </View>
       ) : (
         <>
           <View style={{ gap: 4 }}>
@@ -44,6 +63,38 @@ export default function MoodHistory() {
             </P>
           </View>
 
+          <Chips>
+            <Chip label="Week" active={view === 'week'} onPress={() => setView('week')} />
+            <Chip label={now.toLocaleDateString('en-US', { month: 'long' })} active={view === 'month'} onPress={() => setView('month')} />
+          </Chips>
+
+          {view === 'month' ? (
+            <Card>
+              <View style={{ flexDirection: 'row' }}>
+                {['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((d) => (
+                  <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 10, fontWeight: '700', color: c.faint }}>{d}</Text>
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {cells.map((day, i) => {
+                  const m = day && byDay[day] ? MOODS[byDay[day] - 1] : undefined;
+                  const isToday = day === now.getDate();
+                  return (
+                    <View key={i} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4, gap: 2 }} accessibilityLabel={day ? `${day}: ${m ? m.label : 'no check-in'}` : undefined}>
+                      {day ? (
+                        <>
+                          <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: m ? m.tint : 'transparent', borderWidth: m ? 0 : 1.5, borderColor: isToday ? c.primary : c.line }}>
+                            <Text style={{ fontSize: 17 }}>{m?.emoji ?? ''}</Text>
+                          </View>
+                          <Text style={{ fontSize: 11, fontWeight: isToday ? '800' : '500', color: isToday ? c.primary : c.sub }}>{day}</Text>
+                        </>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </Card>
+          ) : (
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR + 34 }}>
               {days.map((d, i) => {
@@ -62,6 +113,7 @@ export default function MoodHistory() {
               })}
             </View>
           </Card>
+          )}
 
           {hard.length || good.length ? (
             <Card>

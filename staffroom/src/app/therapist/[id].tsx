@@ -1,3 +1,4 @@
+import { Portrait } from '@/lib/art';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -8,7 +9,7 @@ import { therapistById } from '@/lib/data';
 import { upcomingSessions, useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { dayLabel, fitsFreeTime, slotsFor, timeLabel } from '@/lib/time';
-import { Avatar, Button, Card, Chip, Chips, CrisisBanner, Empty, H1, H2, Label, P, Screen } from '@/lib/ui';
+import { Button, Card, Chip, Chips, CrisisBanner, Empty, H1, H2, Label, P, Screen } from '@/lib/ui';
 
 // Flow 5 (profile) and Flow 6, step 1: pick a day and a 15-minute slot.
 export default function TherapistProfile() {
@@ -43,7 +44,7 @@ export default function TherapistProfile() {
         />
       }>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <Avatar name={t.name} size={72} />
+        <Portrait id={t.id} size={72} />
         <View style={{ flex: 1, gap: 2 }}>
           <H1 style={{ fontSize: 24, lineHeight: 29 }}>{t.name}</H1>
           <P dim>
@@ -60,7 +61,7 @@ export default function TherapistProfile() {
         <Label>How {t.name.split(' ')[0]} works</Label>
         <P style={{ fontSize: 15 }}>{t.approach}</P>
       </Card>
-      <P small dim>Licensed in {t.licensedIn.join(', ')}. Therapists can only see clients in states where they hold a license.</P>
+      <P small dim>Speaks {t.languages.join(', ')}. Licensed in {t.licensedIn.join(', ')}. Therapists can only see clients in states where they hold a license.</P>
 
       <View style={{ gap: 12, marginTop: 4 }}>
         <H2>{SESSION_MINUTES}-minute video session</H2>

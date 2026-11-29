@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
+import { Sunrise } from '@/lib/art';
 import { exerciseById } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
-import { Button, Empty, H1, IconBadge, IconName, P, ProgressBar, Screen, goBack } from '@/lib/ui';
+import { Button, Chip, Chips, Empty, H1, IconBadge, IconName, P, ProgressBar, Screen, goBack } from '@/lib/ui';
 
 type Phase = { label: string; seconds: number; to: number };
 
@@ -19,6 +20,7 @@ export default function ExerciseScreen() {
   // index: phase (breath) or step (steps). tick: seconds elapsed inside it.
   const [pos, setPos] = useState({ index: 0, tick: 0 });
   const [helped, setHelped] = useState<string | undefined>();
+  const [minutes, setMinutes] = useState<number | undefined>();
   const [scale] = useState(() => new Animated.Value(0.6));
 
   const phases: Phase[] = useMemo(() => {
@@ -30,8 +32,10 @@ export default function ExerciseScreen() {
       { label: 'Breathe out', seconds: out, to: 0.6 },
       { label: 'Hold', seconds: hold2, to: 0.6 },
     ].filter((p) => p.seconds > 0);
-    return Array.from({ length: e.rounds ?? 6 }, () => one).flat();
-  }, [e]);
+    const cycle = one.reduce((a, p) => a + p.seconds, 0);
+    const rounds = minutes ? Math.max(1, Math.round((minutes * 60) / cycle)) : e.rounds ?? 6;
+    return Array.from({ length: rounds }, () => one).flat();
+  }, [e, minutes]);
 
   const durations: number[] = useMemo(
     () => (!e ? [] : e.kind === 'breath' ? phases.map((p) => p.seconds) : (e.steps ?? []).map((s) => s.seconds)),
@@ -40,6 +44,10 @@ export default function ExerciseScreen() {
   const total = durations.length;
   const { index, tick } = pos;
   const currentSeconds = durations[index] ?? 0;
+  const perRound = e?.kind === 'breath' && e.pattern ? e.pattern.filter((x) => x > 0).length : 1;
+  const rounds = Math.max(1, Math.round(total / perRound));
+  const elapsed = durations.slice(0, index).reduce((a, b) => a + b, 0) + tick;
+  const breaths = Math.floor(index / perRound);
   // Running past the last phase means the exercise is finished.
   const stage = stageState === 'run' && index >= total ? 'done' : stageState;
 
@@ -78,7 +86,7 @@ export default function ExerciseScreen() {
 
   if (stage === 'intro') {
     return (
-      <Screen back footer={<Button icon="play" label={`Begin · ${e.minutes} min`} onPress={start} />}>
+      <Screen back footer={<Button icon="play" label={`Begin · ${minutes ?? e.minutes} min`} onPress={start} />}>
         <View style={{ gap: 12, marginTop: 8 }}>
           <IconBadge icon={e.icon as IconName} tint={e.tint} size={64} />
           <H1>{e.title}</H1>
@@ -88,6 +96,14 @@ export default function ExerciseScreen() {
           <P style={{ fontWeight: '700' }}>How it works</P>
           <P style={{ fontSize: 15 }}>{e.intro}</P>
         </View>
+        {e.kind === 'breath' ? (
+          <View style={{ gap: 8 }}>
+            <P style={{ fontWeight: '700' }}>Duration</P>
+            <Chips>
+              {[1, 2, 3, 5].map((m) => <Chip key={m} label={`${m} min`} active={(minutes ?? e.minutes) === m} onPress={() => setMinutes(m)} />)}
+            </Chips>
+          </View>
+        ) : null}
         <P small dim>You can do this standing at your classroom door. No headphones needed, there is no audio.</P>
       </Screen>
     );
@@ -103,10 +119,23 @@ export default function ExerciseScreen() {
             <Button kind="ghost" label="Go again" onPress={start} />
           </>
         }>
-        <View style={{ alignItems: 'center', gap: 12, marginTop: 32 }}>
-          <IconBadge icon="checkmark" size={64} tint={c.primary} color="#fff" />
-          <H1 style={{ textAlign: 'center' }}>Done</H1>
-          <P dim style={{ textAlign: 'center' }}>That was {e.minutes} {e.minutes === 1 ? 'minute' : 'minutes'} just for you.</P>
+        <View style={{ alignItems: 'center', gap: 12, marginTop: 12 }}>
+          <Sunrise size={200} />
+          <H1 style={{ textAlign: 'center' }}>Good job</H1>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {e.kind === 'breath' ? (
+              <View style={{ backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingHorizontal: 18, alignItems: 'center' }}>
+                <Text style={{ fontSize: 20, fontWeight: '800', color: c.ink }}>{breaths}</Text>
+                <P small dim>BREATHS</P>
+              </View>
+            ) : null}
+            <View style={{ backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingHorizontal: 18, alignItems: 'center' }}>
+              <Text style={{ fontSize: 20, fontWeight: '800', color: c.ink, fontVariant: ['tabular-nums'] }}>
+                {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}
+              </Text>
+              <P small dim>TIME</P>
+            </View>
+          </View>
         </View>
         <View style={{ gap: 12, marginTop: 12 }}>
           <P style={{ textAlign: 'center', fontWeight: '700' }}>Did that help?</P>
@@ -156,7 +185,7 @@ export default function ExerciseScreen() {
           </View>
           <Text accessibilityLiveRegion="polite" style={{ fontSize: 26, fontWeight: '700', color: c.ink }}>{paused ? 'Paused' : phases[index]?.label}</Text>
           <P dim>
-            Breath {Math.min(e.rounds ?? 1, Math.floor(index / Math.max(1, phases.length / (e.rounds ?? 1))) + 1)} of {e.rounds}
+            Breath {Math.min(rounds, breaths + 1)} of {rounds}
           </P>
         </View>
       ) : (

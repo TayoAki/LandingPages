@@ -1,3 +1,4 @@
+import { Portrait } from '@/lib/art';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -7,7 +8,7 @@ import { MOODS, exercises, goalSpecialty, groupById, therapists } from '@/lib/da
 import { sessionsLeft, upcomingSessions, useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
 import { dayLabel, nextSlot, startOfDay, timeLabel } from '@/lib/time';
-import { Avatar, Button, Card, CrisisBanner, H1, H2, IconBadge, IconName, P, Screen } from '@/lib/ui';
+import { Button, Card, CrisisBanner, H1, H2, IconBadge, IconName, P, Screen } from '@/lib/ui';
 
 // Home. Entry points into flows 6, 8, 10, 13, 14 and 15.
 export default function Today() {
@@ -39,7 +40,7 @@ export default function Today() {
       ) : (
         <Card style={{ borderRadius: radius.lg, gap: 14 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Avatar name={match.name} />
+            <Portrait id={match.id} />
             <View style={{ flex: 1 }}>
               <H2>Talk to someone {slot && dayLabel(slot) === 'Today' ? 'today' : 'soon'}</H2>
               <P small dim>

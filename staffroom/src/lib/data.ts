@@ -7,6 +7,7 @@ export type Therapist = {
   licensedIn: string[];
   years: number;
   formerTeacher: boolean;
+  languages: string[];
   specialties: string[];
   bio: string;
   approach: string;
@@ -31,6 +32,7 @@ export const therapists: Therapist[] = [
     licensedIn: ['CA', 'OR', 'WA'],
     years: 11,
     formerTeacher: true,
+    languages: ['English'],
     specialties: ['Burnout', 'Boundaries', 'Classroom stress'],
     bio: 'Taught 7th grade English for six years before becoming a therapist. Works with teachers who are exhausted and not sure they can keep going.',
     approach: 'Practical and direct. You leave each session with one thing to try before the next bell.',
@@ -42,6 +44,7 @@ export const therapists: Therapist[] = [
     licensedIn: ['TX', 'OK', 'NM'],
     years: 9,
     formerTeacher: false,
+    languages: ['English', 'Spanish'],
     specialties: ['Workplace toxicity', 'Anxiety', 'Career decisions'],
     bio: 'Specializes in difficult workplaces: hostile administrators, staff conflict and the decision of whether to stay.',
     approach: 'Calm and structured. Helps you separate what you can change from what you cannot.',
@@ -53,6 +56,7 @@ export const therapists: Therapist[] = [
     licensedIn: ['NY', 'NJ', 'CT'],
     years: 14,
     formerTeacher: false,
+    languages: ['English', 'Hindi', 'Tamil'],
     specialties: ['Compassion fatigue', 'Grief & loss', 'Burnout'],
     bio: 'Works with educators carrying their students’ hardest stories home with them.',
     approach: 'Warm and steady. Makes room for what you have been holding in during the school day.',
@@ -64,6 +68,7 @@ export const therapists: Therapist[] = [
     licensedIn: ['IL', 'WI', 'MI', 'OH'],
     years: 8,
     formerTeacher: true,
+    languages: ['English', 'German'],
     specialties: ['Classroom stress', 'Anxiety', 'Boundaries'],
     bio: 'Former special education teacher. Focuses on behavior-heavy classrooms and the stress that follows you home.',
     approach: 'Skills-based. Short tools you can use in the hallway between periods.',
@@ -75,11 +80,14 @@ export const therapists: Therapist[] = [
     licensedIn: ['FL', 'GA', 'NC'],
     years: 12,
     formerTeacher: false,
+    languages: ['English', 'Spanish'],
     specialties: ['Career decisions', 'Burnout', 'Workplace toxicity'],
     bio: 'Helps mid-career teachers decide what comes next without guilt.',
     approach: 'Reflective and honest. No pressure to stay or to leave.',
   },
 ];
+
+export const LANGUAGES = ['English', 'Spanish', 'Hindi', 'German', 'Tamil'];
 
 export const therapistById = (id: string) => therapists.find((t) => t.id === id);
 
@@ -293,13 +301,51 @@ export const MOODS = [
 ];
 export const MOOD_TAGS = ['Students', 'Workload', 'Admin', 'Parents', 'Colleagues', 'Sleep', 'Home', 'A good lesson'];
 
-export const HOTLINES = [
-  { name: '988 Suicide & Crisis Lifeline', detail: 'Call or text, 24/7', action: 'tel:988', label: 'Call 988' },
-  { name: 'Crisis Text Line', detail: 'Text HOME to 741741, 24/7', action: 'sms:741741', label: 'Text' },
-  { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:911', label: 'Call 911' },
-  { name: 'SAMHSA National Helpline', detail: 'Treatment referral and information, 24/7', action: 'tel:18006624357', label: 'Call' },
-  { name: 'Domestic Violence Hotline', detail: '1-800-799-7233, 24/7', action: 'tel:18007997233', label: 'Call' },
-];
+export type Hotline = { name: string; detail: string; action: string; label: string };
+// Verify every number with a clinical lead before launch.
+export const HOTLINES_BY_COUNTRY: Record<string, { flag: string; name: string; lines: Hotline[] }> = {
+  US: {
+    flag: '🇺🇸', name: 'United States',
+    lines: [
+      { name: '988 Suicide & Crisis Lifeline', detail: 'Call or text, 24/7', action: 'tel:988', label: 'Call 988' },
+      { name: 'Crisis Text Line', detail: 'Text HOME to 741741, 24/7', action: 'sms:741741', label: 'Text' },
+      { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:911', label: 'Call 911' },
+      { name: 'SAMHSA National Helpline', detail: 'Treatment referral and information, 24/7', action: 'tel:18006624357', label: 'Call' },
+      { name: 'Domestic Violence Hotline', detail: '1-800-799-7233, 24/7', action: 'tel:18007997233', label: 'Call' },
+    ],
+  },
+  CA: {
+    flag: '🇨🇦', name: 'Canada',
+    lines: [
+      { name: '9-8-8 Suicide Crisis Helpline', detail: 'Call or text, 24/7, English or French', action: 'tel:988', label: 'Call 988' },
+      { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:911', label: 'Call 911' },
+    ],
+  },
+  GB: {
+    flag: '🇬🇧', name: 'United Kingdom',
+    lines: [
+      { name: 'Samaritans', detail: 'Call 116 123, free, 24/7', action: 'tel:116123', label: 'Call' },
+      { name: 'Shout', detail: 'Text SHOUT to 85258, 24/7', action: 'sms:85258', label: 'Text' },
+      { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:999', label: 'Call 999' },
+    ],
+  },
+  AU: {
+    flag: '🇦🇺', name: 'Australia',
+    lines: [
+      { name: 'Lifeline', detail: 'Call 13 11 14, 24/7', action: 'tel:131114', label: 'Call' },
+      { name: 'Beyond Blue', detail: 'Call 1300 22 4636, 24/7', action: 'tel:1300224636', label: 'Call' },
+      { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:000', label: 'Call 000' },
+    ],
+  },
+  IE: {
+    flag: '🇮🇪', name: 'Ireland',
+    lines: [
+      { name: 'Samaritans', detail: 'Call 116 123, free, 24/7', action: 'tel:116123', label: 'Call' },
+      { name: 'Text About It', detail: 'Text HELLO to 50808, 24/7', action: 'sms:50808', label: 'Text' },
+      { name: 'Emergency services', detail: 'If you or someone else is in immediate danger', action: 'tel:112', label: 'Call 112' },
+    ],
+  },
+};
 
 export const REPORT_REASONS = [
   'Someone may be in danger',
@@ -325,3 +371,34 @@ export function randomHandle() {
   const n = NOUN[Math.floor(Math.random() * NOUN.length)];
   return `${a}${n}${Math.floor(10 + Math.random() * 89)}`;
 }
+
+// Figures quoted in onboarding. From the product brief; cite a source before launch.
+export const STATS = [
+  { value: '44%', label: 'of teachers report high daily stress' },
+  { value: '76%', label: 'say their mental health is declining' },
+];
+
+export const APPROACHES = [
+  { name: 'Cognitive behavioral therapy', note: 'Change the thoughts that keep the stress going' },
+  { name: 'Acceptance and commitment therapy', note: 'Act on what matters, even on hard days' },
+  { name: 'Paced breathing', note: 'Slow exhales calm the body in minutes' },
+];
+
+export const COMMITMENTS = [
+  'Taking 15 minutes for myself when I need it',
+  'Leaving school at school, at least some nights',
+  'Asking for help before I am running on empty',
+];
+
+const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+export const seedChat: Record<string, { id: string; author: string; body: string; createdAt: string }[]> = {
+  g2: [
+    { id: 'c1', author: 'QuietStapler', body: 'Anyone else get the "we are a family here" speech at the staff meeting today?', createdAt: minsAgo(34) },
+    { id: 'c2', author: 'RedPenRetired', body: 'Every August. Families do not write each other up.', createdAt: minsAgo(31) },
+    { id: 'c3', author: 'ChalkDust42', body: 'I needed that laugh. Thank you.', createdAt: minsAgo(12) },
+  ],
+  g6: [
+    { id: 'c4', author: 'FourthPeriod', body: 'Sunday check-in. How is everyone holding up?', createdAt: minsAgo(50) },
+    { id: 'c5', author: 'LastBellLisa', body: 'Laundry done, plans done, stomach in knots anyway.', createdAt: minsAgo(41) },
+  ],
+};

@@ -1,15 +1,16 @@
+import { Portrait } from '@/lib/art';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SESSION_MINUTES } from '@/lib/config';
 import { therapistById } from '@/lib/data';
 import { useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
-import { Avatar, Button, IconName, Sheet, goBack } from '@/lib/ui';
+import { Button, IconName, Sheet, goBack } from '@/lib/ui';
 
 // Flow 8: join the video session.
 // check -> waiting -> live -> (end) -> rate
@@ -37,6 +38,10 @@ export default function Call() {
   const [left, setLeft] = useState(SESSION_MINUTES * 60);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  // Local only. TODO(production): send through the video SDK's data channel.
+  const [messages, setMessages] = useState<string[]>([]);
 
   // Therapist "joins" a few seconds after the teacher enters the room.
   useEffect(() => {
@@ -175,6 +180,10 @@ export default function Call() {
           <Ionicons name="lock-closed" size={13} color="#8FD3B4" />
           <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Private · not recorded</Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open chat" hitSlop={8} onPress={() => setChatOpen(true)} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.nightSoft, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto', marginRight: 8 }}>
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color="#fff" />
+          {messages.length ? <View style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: c.sun }} /> : null}
+        </Pressable>
         {stage === 'live' ? (
           <View accessibilityLabel={`${mm} minutes ${ss} seconds left`} style={{ backgroundColor: low ? c.sun : c.nightSoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7 }}>
             <Text style={{ color: low ? c.night : '#fff', fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
@@ -185,7 +194,7 @@ export default function Call() {
       </View>
 
       <View style={{ flex: 1, borderRadius: radius.lg, backgroundColor: c.nightSoft, alignItems: 'center', justifyContent: 'center', gap: 12, overflow: 'hidden' }}>
-        <Avatar name={t.name} size={112} />
+        <Portrait id={t.id} size={112} />
         <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{t.name}</Text>
         {stage === 'waiting' ? (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -204,6 +213,38 @@ export default function Call() {
       </View>
 
       {controls}
+
+      <Sheet visible={chatOpen} onClose={() => setChatOpen(false)} title={`Chat with ${first}`}>
+        {messages.length === 0 ? (
+          <Text style={{ fontSize: 14, lineHeight: 20, color: c.sub }}>Useful if the sound drops or you want to share a link. Messages disappear when the session ends.</Text>
+        ) : (
+          <View style={{ gap: 8 }}>
+            {messages.slice(-5).map((m, i) => (
+              <View key={i} style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: c.primary, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Text style={{ color: '#fff', fontSize: 15 }}>{m}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Message"
+            placeholderTextColor={c.faint}
+            accessibilityLabel="Chat message"
+            style={{ flex: 1, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: c.line, backgroundColor: c.surface, paddingHorizontal: 16, fontSize: 16, color: c.ink }}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            disabled={!draft.trim()}
+            onPress={() => { setMessages((m) => [...m, draft.trim()]); setDraft(''); }}
+            style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: draft.trim() ? 1 : 0.4 }}>
+            <Ionicons name="arrow-up" size={20} color="#fff" />
+          </Pressable>
+        </View>
+      </Sheet>
 
       <Sheet visible={confirmEnd} onClose={() => setConfirmEnd(false)} title="End the session?">
         <Text style={{ fontSize: 15, lineHeight: 21, color: c.sub }}>

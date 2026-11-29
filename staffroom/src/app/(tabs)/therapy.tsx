@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { SessionCard, TherapistCard } from '@/lib/blocks';
 import { INCLUDED_SESSIONS } from '@/lib/config';
-import { SPECIALTIES, therapistById, therapists } from '@/lib/data';
+import { LANGUAGES, SPECIALTIES, therapistById, therapists } from '@/lib/data';
 import { sessionsLeft, upcomingSessions, useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { dayLabel, nextSlot, whenLabel } from '@/lib/time';
@@ -20,6 +20,8 @@ export default function Therapy() {
   const [draft, setDraft] = useState<string[]>([]);
   const [sheet, setSheet] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
+  const [language, setLanguage] = useState('English');
+  const [langSheet, setLangSheet] = useState(false);
   const [teacherOnly, setTeacherOnly] = useState(false);
 
   const list = therapists
@@ -27,12 +29,13 @@ export default function Therapy() {
       .filter(({ t, next }) => {
         if (filters.length && !filters.some((f) => t.specialties.includes(f))) return false;
         if (teacherOnly && !t.formerTeacher) return false;
+        if (!t.languages.includes(language)) return false;
         if (todayOnly && !(next && dayLabel(next) === 'Today')) return false;
         return true;
       })
     .sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity));
 
-  const clear = () => { setFilters([]); setTodayOnly(false); setTeacherOnly(false); };
+  const clear = () => { setFilters([]); setTodayOnly(false); setTeacherOnly(false); setLanguage('English'); };
 
   return (
     <Screen>
@@ -59,6 +62,7 @@ export default function Therapy() {
             active={filters.length > 0}
             onPress={() => { setDraft(filters); setSheet(true); }}
           />
+          <Chip icon="language-outline" label={language} active={language !== 'English'} onPress={() => setLangSheet(true)} />
           <Chip label="Free today" active={todayOnly} onPress={() => setTodayOnly(!todayOnly)} />
           <Chip label="Former teacher" active={teacherOnly} onPress={() => setTeacherOnly(!teacherOnly)} />
         </Chips>
@@ -90,6 +94,14 @@ export default function Therapy() {
       ) : null}
 
       <CrisisBanner />
+
+      <Sheet visible={langSheet} onClose={() => setLangSheet(false)} title="Language">
+        <View style={{ gap: 8 }}>
+          {LANGUAGES.map((l) => (
+            <Option key={l} label={l} selected={language === l} onPress={() => { setLanguage(l); setLangSheet(false); }} />
+          ))}
+        </View>
+      </Sheet>
 
       <Sheet visible={sheet} onClose={() => setSheet(false)} title="Specialties">
         <View style={{ gap: 8 }}>

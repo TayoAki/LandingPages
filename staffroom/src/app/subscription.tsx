@@ -1,22 +1,28 @@
-import { router } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { EXTRA_SESSION_PRICE, INCLUDED_SESSIONS, PRICE_MONTHLY, SESSION_MINUTES } from '@/lib/config';
-import { sessionsUsed, useStore } from '@/lib/store';
+import { CANCEL_REASONS } from '@/lib/data';
+import { sessionsUsed, upcomingSessions, useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
 import { longDate } from '@/lib/time';
-import { Button, Card, H1, Label, Notice, P, ProgressBar, Row, Screen, Toast, useToast } from '@/lib/ui';
+import { Button, Card, Chip, Chips, H1, Label, Notice, P, ProgressBar, Row, Screen, Sheet, Toast, useToast } from '@/lib/ui';
 
-// Flow 16, step 1: manage subscription.
+// Flow 16: manage and cancel on one screen. Cancel is a single confirmation;
+// the reason is optional and asked afterwards.
 export default function Subscription() {
   const sub = useStore((s) => s.sub);
   const sessions = useStore((s) => s.sessions);
-  const resume = useStore((s) => s.resumeSub);
+  const { resumeSub, cancelSub } = useStore.getState();
+  const [confirm, setConfirm] = useState(false);
   const toast = useToast();
   const used = sessionsUsed(sessions);
   const extras = sessions.filter((s) => s.extra && s.status !== 'canceled').length;
   const canceled = sub.status === 'canceled';
   const badge = canceled ? 'Ending' : sub.status === 'trial' ? 'Free trial' : 'Active';
+  const end = sub.endsAt ?? sub.renewsAt;
+  const endText = end ? longDate(end) : 'the end of your period';
+  const after = upcomingSessions(sessions).filter((s) => end && new Date(s.start) > new Date(end)).length;
 
   return (
     <Screen back title="Subscription">
@@ -34,11 +40,7 @@ export default function Subscription() {
         </H1>
         <View>
           {sub.startedAt ? <Row label="Member since" value={longDate(sub.startedAt)} /> : null}
-          {canceled ? (
-            <Row label="Access ends" value={sub.endsAt ? longDate(sub.endsAt) : ''} last />
-          ) : (
-            <Row label={sub.status === 'trial' ? 'First charge' : 'Next charge'} value={sub.renewsAt ? longDate(sub.renewsAt) : ''} last />
-          )}
+          {canceled ? <Row label="Ends on" value={endText} last /> : <Row label={sub.status === 'trial' ? 'First charge' : 'Renewal'} value={endText} last />}
         </View>
       </Card>
 
@@ -58,19 +60,35 @@ export default function Subscription() {
       {canceled ? (
         <>
           <Notice icon="time-outline">
-            Your subscription is canceled. You keep full access until {sub.endsAt ? longDate(sub.endsAt) : 'the end of the period'}, and nothing more is charged.
+            Your subscription is canceled. You keep full access until {endText}, and nothing more is charged.
           </Notice>
-          <Button label="Keep my subscription" onPress={() => { resume(); toast.show('Subscription resumed'); }} />
+          <Button label="Restart subscription" onPress={() => { resumeSub(); toast.show('Subscription restarted'); }} />
+          <Card>
+            <P style={{ fontWeight: '700' }}>Mind telling us why? (optional)</P>
+            <Chips>
+              {CANCEL_REASONS.map((r) => (
+                <Chip key={r} label={r} active={sub.cancelReason === r} onPress={() => { cancelSub(r); toast.show('Thank you'); }} />
+              ))}
+            </Chips>
+          </Card>
         </>
       ) : (
         <Card>
           <View>
             <Row icon="receipt-outline" label="Payment method" detail="Managed by the App Store" />
-            <Row icon="close-circle-outline" label="Cancel subscription" danger last onPress={() => router.push('/cancel-subscription')} />
+            <Row icon="close-circle-outline" label="Cancel subscription" detail="Easily cancel anytime" danger last onPress={() => setConfirm(true)} />
           </View>
         </Card>
       )}
-      <P small dim style={{ textAlign: 'center' }}>Canceling takes two taps. No phone call, no retention offers you have to click through.</P>
+
+      <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Cancel Staffroom?">
+        <P dim>
+          You will not be charged again. You keep everything until {endText}.
+          {after ? ` ${after} ${after === 1 ? 'session' : 'sessions'} booked after that date will be canceled.` : ''}
+        </P>
+        <Button kind="danger" label="Cancel subscription" onPress={() => { cancelSub(''); setConfirm(false); toast.show('Subscription canceled'); }} />
+        <Button kind="secondary" label="Close" onPress={() => setConfirm(false)} />
+      </Sheet>
     </Screen>
   );
 }

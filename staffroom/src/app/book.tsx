@@ -1,3 +1,4 @@
+import { Portrait } from '@/lib/art';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -8,7 +9,7 @@ import { therapistById } from '@/lib/data';
 import { sessionsLeft, useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { dayLabel, timeLabel } from '@/lib/time';
-import { Avatar, Button, Card, Chip, Chips, Field, H1, IconName, Notice, P, Screen } from '@/lib/ui';
+import { Button, Card, Chip, Chips, Field, H1, IconName, Notice, P, Screen } from '@/lib/ui';
 
 const TOPICS = ['A hard day', 'Burnout', 'Admin or colleagues', 'A student situation', 'Whether to stay', 'Not sure yet'];
 
@@ -46,14 +47,14 @@ export default function Book() {
         <>
           <Button label={left > 0 ? 'Confirm session' : `Confirm and pay $${EXTRA_SESSION_PRICE}`} onPress={confirm} />
           <P small dim style={{ textAlign: 'center' }}>
-            Free to cancel or move up to {FREE_CANCEL_HOURS} hours before.
+            By confirming, you commit to attending. Free to cancel or move up to {FREE_CANCEL_HOURS} hours before.
           </P>
         </>
       }>
       <H1>Your session</H1>
       <Card style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <Avatar name={t.name} />
+          <Portrait id={t.id} />
           <View>
             <P style={{ fontWeight: '700' }}>{t.name}</P>
             <P small dim>{t.credential}</P>

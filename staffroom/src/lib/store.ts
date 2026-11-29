@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { FREE_CANCEL_HOURS, INCLUDED_SESSIONS, TRIAL_DAYS } from './config';
-import { seedPosts } from './data';
+import { seedChat, seedPosts } from './data';
 import { DAY } from './time';
 
 // Local, on-device state standing in for the backend.
@@ -29,7 +29,9 @@ export type Post = {
   createdAt: string; upvotes: number; replies: Reply[];
 };
 export type Mood = { id: string; at: string; mood: number; energy: number; tags: string[]; note?: string };
+export type ChatMsg = { id: string; author: string; body: string; createdAt: string };
 export type Quiz = {
+  stress?: number; committed?: boolean;
   goal?: string; role?: string; years?: string; stressors: string[]; answers: number[]; freeTimes: string[];
 };
 export type Sub = {
@@ -51,6 +53,8 @@ type State = {
   handle: string | null;
   joined: string[];
   posts: Post[];
+  chat: Record<string, ChatMsg[]>;
+  country: string;
   upvoted: string[];
   reported: string[];
   blocked: string[];
@@ -64,6 +68,7 @@ type Actions = {
   setQuiz: (q: Partial<Quiz>) => void;
   createAccount: (name: string, email: string) => void;
   signIn: () => void;
+  socialSignUp: (provider: 'apple' | 'google') => void;
   signOut: () => void;
   deleteAccount: () => void;
   startTrial: () => void;
@@ -79,6 +84,8 @@ type Actions = {
   leaveGroup: (id: string) => void;
   addPost: (groupId: string, title: string, body: string) => string;
   addReply: (postId: string, body: string) => void;
+  sendChat: (groupId: string, body: string) => void;
+  setCountry: (code: string) => void;
   toggleUpvote: (postId: string) => void;
   report: (targetId: string) => void;
   block: (handle: string) => void;
@@ -101,6 +108,8 @@ const initial: State = {
   handle: null,
   joined: [],
   posts: seedPosts,
+  chat: seedChat,
+  country: 'US',
   upvoted: [],
   reported: [],
   blocked: [],
@@ -120,6 +129,8 @@ export const useStore = create<State & Actions>()(
       setQuiz: (q) => set((s) => ({ quiz: { ...s.quiz, ...q } })),
       createAccount: (name, email) => set({ account: { name, email }, signedIn: true }),
       signIn: () => set({ signedIn: true }),
+      // Mock: a real provider returns the verified name and email.
+      socialSignUp: (provider) => set({ account: { name: 'Friend', email: `${provider}-demo@example.com` }, signedIn: true }),
       signOut: () => set({ signedIn: false }),
       deleteAccount: () => set({ ...initial }),
       startTrial: () => {
@@ -188,6 +199,11 @@ export const useStore = create<State & Actions>()(
               : p
           ),
         })),
+      sendChat: (groupId, body) =>
+        set((s) => ({
+          chat: { ...s.chat, [groupId]: [...(s.chat[groupId] ?? []), { id: uid(), author: s.handle ?? 'Anonymous', body, createdAt: now() }] },
+        })),
+      setCountry: (country) => set({ country }),
       toggleUpvote: (postId) =>
         set((s) => {
           const on = s.upvoted.includes(postId);

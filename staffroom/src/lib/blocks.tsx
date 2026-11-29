@@ -1,3 +1,4 @@
+import { Portrait } from './art';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -24,7 +25,7 @@ export function SessionCard({ session }: { session: Session }) {
   return (
     <Card tint={c.primary} style={{ borderRadius: radius.lg, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Avatar name={t.name} />
+        <Portrait id={t.id} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: '#CFE3D9', fontSize: 13, fontWeight: '600' }}>
             {SESSION_MINUTES} min video session
@@ -56,16 +57,17 @@ export function TherapistCard({ t, next, onPress }: { t: Therapist; next: Date |
   return (
     <Card onPress={onPress}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Avatar name={t.name} size={56} />
+        <Portrait id={t.id} size={56} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: c.ink }}>{t.name}</Text>
           <P small dim>
             {t.credential} · {t.years} years{t.formerTeacher ? ' · Former teacher' : ''}
           </P>
+          <P small dim>Speaks {t.languages.join(', ')}</P>
           <Text style={{ fontSize: 14, marginTop: 2, color: c.ink }}>
             {next ? (
               <>
-                Next: <Text style={{ fontWeight: '700', color: today ? c.primary : c.ink }}>{dayLabel(next)}, {timeLabel(next)}</Text>
+                Available <Text style={{ fontWeight: '700', color: today ? c.primary : c.ink }}>{dayLabel(next)}, {timeLabel(next)}</Text>
               </>
             ) : (
               'No openings this week'
@@ -174,5 +176,44 @@ export function PostCard({ post, upvoted, onUpvote, onPress }: { post: Post; upv
         {post.replies.length} {post.replies.length === 1 ? 'reply' : 'replies'}
       </P>
     </Card>
+  );
+}
+
+// Apple and Google sign-in buttons.
+// TODO(production): wire to expo-apple-authentication and Google Identity. Mocked like the rest of auth.
+export function SocialButtons({ onPick }: { onPick: (provider: 'apple' | 'google') => void }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
+        <Text style={{ fontSize: 13, color: c.faint }}>or</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
+      </View>
+      <Button kind="secondary" icon="logo-apple" label="Continue with Apple" onPress={() => onPick('apple')} />
+      <Button kind="secondary" icon="logo-google" label="Continue with Google" onPress={() => onPick('google')} />
+    </View>
+  );
+}
+
+// 0 to 10 scale with tappable stops.
+export function Scale010({ value, onChange }: { value: number | undefined; onChange: (n: number) => void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        {Array.from({ length: 11 }, (_, n) => {
+          const on = value === n;
+          const filled = value !== undefined && n <= value;
+          return (
+            <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} out of 10`} accessibilityState={{ selected: on }} hitSlop={6} onPress={() => onChange(n)} style={{ width: 28, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: on ? 26 : 12, height: on ? 26 : 12, borderRadius: 13, backgroundColor: on ? c.surface : filled ? c.primary : c.line, borderWidth: on ? 3 : 0, borderColor: c.primary }} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <P small dim>0 · Not at all</P>
+        <P small dim>10 · Constantly</P>
+      </View>
+    </View>
   );
 }

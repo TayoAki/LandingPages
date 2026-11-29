@@ -1,3 +1,4 @@
+import { Mug, Portrait } from '@/lib/art';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -7,7 +8,7 @@ import { burnoutBand, exerciseById, goalExercise, goalGroup, goalSpecialty, grou
 import { useStore } from '@/lib/store';
 import { c, radius } from '@/lib/theme';
 import { nextSlot, whenLabel } from '@/lib/time';
-import { Avatar, Button, Card, Chip, Chips, H1, H2, IconBadge, IconName, Label, P, Screen } from '@/lib/ui';
+import { Button, Card, Chip, Chips, H1, H2, IconBadge, IconName, Label, P, Screen } from '@/lib/ui';
 
 // Flow 2: personalized plan reveal, shown right before the paywall.
 export default function Plan() {
@@ -26,6 +27,7 @@ export default function Plan() {
     return (
       <Screen scroll={false}>
         <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
+          <View style={{ alignItems: 'center' }}><Mug size={120} mood="calm" /></View>
           <H1 style={{ textAlign: 'center' }}>Building your plan, {name}</H1>
           <View style={{ gap: 14 }}>
             {building.map((b, i) => (
@@ -97,7 +99,7 @@ export default function Plan() {
       <Card style={{ gap: 18, borderRadius: radius.lg }}>
         <H2>Your first two weeks</H2>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
-          <Avatar name={therapist.name} size={44} />
+          <Portrait id={therapist.id} size={44} />
           <View style={{ flex: 1, gap: 2 }}>
             <Label>Talk to someone</Label>
             <Text style={{ fontSize: 16, fontWeight: '700', color: c.ink }}>

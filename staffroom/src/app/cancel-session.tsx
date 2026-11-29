@@ -6,7 +6,7 @@ import { therapistById } from '@/lib/data';
 import { canCancelFree, useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { whenLabel } from '@/lib/time';
-import { Button, H1, Notice, Option, P, Screen } from '@/lib/ui';
+import { Button, Field, H1, Notice, Option, P, Screen } from '@/lib/ui';
 
 const REASONS = ['Something came up at school', 'I am not feeling up to it', 'I booked the wrong time', 'I would rather not say'];
 
@@ -16,6 +16,7 @@ export default function CancelSession() {
   const session = useStore((s) => s.sessions.find((x) => x.id === id));
   const cancel = useStore((s) => s.cancelSession);
   const [reason, setReason] = useState<string | undefined>();
+  const [note, setNote] = useState('');
   const t = session ? therapistById(session.therapistId) : undefined;
   if (!session || !t) return null;
   const free = canCancelFree(session.start);
@@ -49,6 +50,7 @@ export default function CancelSession() {
       <View style={{ gap: 10 }}>
         <P style={{ fontWeight: '700' }}>Let {t.name.split(' ')[0]} know why</P>
         {REASONS.map((r) => <Option key={r} label={r} selected={reason === r} onPress={() => setReason(r)} />)}
+        <Field multiline value={note} onChangeText={setNote} placeholder={`Anything else for ${t.name.split(' ')[0]}? (optional)`} accessibilityLabel="Note" style={{ minHeight: 80 }} />
       </View>
     </Screen>
   );

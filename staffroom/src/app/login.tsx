@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { SocialButtons } from '@/lib/blocks';
 import { validEmail } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { Button, Field, H1, P, Screen } from '@/lib/ui';
@@ -34,6 +35,13 @@ export default function Login() {
           <P dim>Enter the email you signed up with.</P>
         </View>
         <Field label="Email" value={email} onChangeText={(t) => { setEmail(t); setError(undefined); }} keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={error} />
+        <SocialButtons
+          onPick={(provider) => {
+            // Mock: succeeds only if this device's account was created with that provider.
+            if (account?.email === `${provider}-demo@example.com`) { signIn(); router.replace('/'); }
+            else setError(`No Staffroom account is linked to that ${provider === 'apple' ? 'Apple' : 'Google'} ID`);
+          }}
+        />
         <Button kind="ghost" label="New here? Get started" onPress={() => router.replace('/quiz')} />
       </Screen>
     );

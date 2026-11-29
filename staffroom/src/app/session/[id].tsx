@@ -1,3 +1,4 @@
+import { Portrait } from '@/lib/art';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 
@@ -7,7 +8,7 @@ import { therapistById } from '@/lib/data';
 import { canCancelFree, useStore } from '@/lib/store';
 import { c } from '@/lib/theme';
 import { dayLabel, timeLabel } from '@/lib/time';
-import { Avatar, Button, Card, CrisisBanner, Empty, H1, Label, Notice, P, Row, Screen } from '@/lib/ui';
+import { Button, Card, CrisisBanner, Empty, H1, Label, Notice, P, Row, Screen } from '@/lib/ui';
 
 // Session detail. Hub for flows 7 (move or cancel), 8 (join) and 9 (rate).
 export default function SessionDetail() {
@@ -44,7 +45,7 @@ export default function SessionDetail() {
         )
       }>
       <View style={{ alignItems: 'center', gap: 8, marginTop: 4 }}>
-        <Avatar name={t.name} size={80} />
+        <Portrait id={t.id} size={80} />
         <Label>{statusText}</Label>
         <H1 style={{ textAlign: 'center', fontSize: 24, lineHeight: 30 }}>
           {SESSION_MINUTES} minutes with {t.name}
