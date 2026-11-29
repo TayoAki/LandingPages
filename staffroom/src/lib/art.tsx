@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PanResponder, View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { c, radius } from './theme';
 
@@ -191,5 +191,51 @@ export function SignaturePad({ onChange, height = 150 }: { onChange: (signed: bo
         ))}
       </Svg>
     </View>
+  );
+}
+
+// A desk plant that grows a little for each day you talk. Stage 0 is a seedling.
+export function Plant({ stage, size = 90 }: { stage: number; size?: number }) {
+  const s = Math.max(0, Math.min(5, stage));
+  const leaves = [
+    'M50 62c-14-2-20-12-20-20 12 0 20 8 20 20z',
+    'M50 54c14-2 20-12 20-20-12 0-20 8-20 20z',
+    'M50 42c-12-4-16-14-14-22 10 2 16 12 14 22z',
+    'M50 32c12-4 16-14 14-22-10 2-16 12-14 22z',
+    'M50 22c-6-6-6-14-2-20 6 4 8 12 2 20z',
+  ];
+  const top = 66 - s * 10;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`Plant, growth stage ${s} of 5`}>
+      <Path d={`M50 70V${Math.max(14, top)}`} stroke="#3E8E6D" strokeWidth={4} strokeLinecap="round" />
+      {leaves.slice(0, Math.max(1, s)).map((d, i) => <Path key={i} d={d} fill={i % 2 ? '#5DAF8A' : '#3E8E6D'} />)}
+      {s >= 5 ? <Circle cx={50} cy={8} r={7} fill={c.sun} /> : null}
+      <Path d="M32 70h36l-4 24a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4z" fill="#C97B5A" />
+      <Rect x={29} y={66} width={42} height={8} rx={3} fill="#B5674A" />
+    </Svg>
+  );
+}
+
+// Full-bleed backdrop for the companion: sky that follows the time of day, and a hill.
+export function Scene({ width, height }: { width: number; height: number }) {
+  const hour = new Date().getHours();
+  const [top, bottom] = hour < 7 ? ['#F7C9A8', '#FBE9D2'] : hour < 17 ? ['#9FD4EE', '#E4F3EC'] : hour < 20 ? ['#F2A98C', '#FBE3C4'] : ['#27405E', '#5B6F8F'];
+  const night = hour >= 20 || hour < 5;
+  return (
+    <Svg width={width} height={height} style={{ position: 'absolute', top: 0, left: 0 }}>
+      <Defs>
+        <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={top} />
+          <Stop offset="1" stopColor={bottom} />
+        </LinearGradient>
+      </Defs>
+      <Rect width={width} height={height} fill="url(#sky)" />
+      {night
+        ? [[0.15, 0.08], [0.7, 0.05], [0.85, 0.16], [0.35, 0.14], [0.55, 0.22]].map(([x, y]) => <Circle key={`${x}`} cx={width * x} cy={height * y} r={1.8} fill="#fff" opacity={0.8} />)
+        : <Circle cx={width * 0.8} cy={height * 0.13} r={26} fill="#fff" opacity={0.55} />}
+      <Ellipse cx={width * 0.2} cy={height * 0.62} rx={width * 0.7} ry={height * 0.16} fill={night ? '#2F5A4A' : '#9CCB8E'} />
+      <Ellipse cx={width * 0.75} cy={height * 0.72} rx={width * 0.9} ry={height * 0.24} fill={night ? '#274E40' : '#86BD7C'} />
+      <Rect y={height * 0.72} width={width} height={height * 0.3} fill={night ? '#274E40' : '#86BD7C'} />
+    </Svg>
   );
 }

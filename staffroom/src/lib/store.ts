@@ -30,6 +30,9 @@ export type Post = {
 };
 export type Mood = { id: string; at: string; mood: number; energy: number; tags: string[]; note?: string };
 export type ChatMsg = { id: string; author: string; body: string; createdAt: string };
+export type Companion = { name: string; color: string; vibe: 'gentle' | 'direct' | 'playful' };
+export type Msg = { id: string; from: 'me' | 'ai'; text: string; at: string; action?: { label: string; href: string } };
+export type Memory = { id: string; text: string; at: string };
 export type Quiz = {
   stress?: number; committed?: boolean;
   goal?: string; role?: string; years?: string; stressors: string[]; answers: number[]; freeTimes: string[];
@@ -52,6 +55,12 @@ type State = {
   sessions: Session[];
   handle: string | null;
   joined: string[];
+  companion: Companion | null;
+  talk: Msg[];
+  talkDays: string[];
+  memories: Memory[];
+  speak: boolean;
+  intention: { date: string; text: string } | null;
   posts: Post[];
   chat: Record<string, ChatMsg[]>;
   country: string;
@@ -79,6 +88,14 @@ type Actions = {
   cancelSession: (id: string) => void;
   completeSession: (id: string) => void;
   rateSession: (id: string, rating: number, tags: string[], note: string) => void;
+  setCompanion: (c: Partial<Companion>) => void;
+  say: (m: Omit<Msg, 'id' | 'at'>) => void;
+  clearTalk: () => void;
+  addMemory: (text: string) => void;
+  removeMemory: (id: string) => void;
+  clearMemories: () => void;
+  setSpeak: (on: boolean) => void;
+  setIntention: (text: string) => void;
   setHandle: (h: string) => void;
   joinGroup: (id: string) => void;
   leaveGroup: (id: string) => void;
@@ -107,6 +124,12 @@ const initial: State = {
   sessions: [],
   handle: null,
   joined: [],
+  companion: null,
+  talk: [],
+  talkDays: [],
+  memories: [],
+  speak: false,
+  intention: null,
   posts: seedPosts,
   chat: seedChat,
   country: 'US',
@@ -178,6 +201,21 @@ export const useStore = create<State & Actions>()(
         set((s) => ({
           sessions: s.sessions.map((x) => (x.id === id ? { ...x, rating, ratingTags, ratingNote } : x)),
         })),
+      setCompanion: (c) => set((s) => ({ companion: { name: 'Brew', color: '#1F5C4A', vibe: 'gentle', ...s.companion, ...c } })),
+      say: (m) =>
+        set((s) => {
+          const day = new Date().toDateString();
+          return {
+            talk: [...s.talk, { ...m, id: uid(), at: now() }].slice(-200),
+            talkDays: m.from === 'me' && !s.talkDays.includes(day) ? [...s.talkDays, day] : s.talkDays,
+          };
+        }),
+      clearTalk: () => set({ talk: [] }),
+      addMemory: (text) => set((s) => (s.memories.some((m) => m.text.toLowerCase() === text.toLowerCase()) ? s : { memories: [...s.memories, { id: uid(), text, at: now() }] })),
+      removeMemory: (id) => set((s) => ({ memories: s.memories.filter((m) => m.id !== id) })),
+      clearMemories: () => set({ memories: [] }),
+      setSpeak: (speak) => set({ speak }),
+      setIntention: (text) => set({ intention: { date: new Date().toDateString(), text } }),
       setHandle: (handle) => set({ handle }),
       joinGroup: (id) => set((s) => ({ joined: s.joined.includes(id) ? s.joined : [...s.joined, id] })),
       leaveGroup: (id) => set((s) => ({ joined: s.joined.filter((g) => g !== id) })),
@@ -256,4 +294,9 @@ export function upcomingSessions(sessions: Session[]) {
   return sessions
     .filter((s) => s.status === 'upcoming')
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+}
+
+// Distinct days the teacher has talked to the companion. Drives the plant's growth.
+export function daysTogether(talkDays: string[]) {
+  return talkDays.length;
 }

@@ -11,9 +11,9 @@ import { Button, H1, IconBadge, P, Screen } from '@/lib/ui';
 export default function Welcome() {
   const hasAccount = useStore((s) => !!s.account);
   const points = [
+    { icon: 'chatbubble-ellipses-outline', title: 'A companion who is always around', body: 'An AI that listens, remembers and never judges.', tint: c.sky },
     { icon: 'videocam-outline', title: `${SESSION_MINUTES}-minute video sessions`, body: 'Same-day, with licensed therapists who know teaching.', tint: c.primarySoft },
     { icon: 'people-outline', title: 'Anonymous teacher groups', body: 'Say the thing you cannot say in the staff room.', tint: c.accentSoft },
-    { icon: 'leaf-outline', title: 'Two-minute resets', body: 'For between periods and Sunday night.', tint: c.sunSoft },
   ] as const;
   return (
     <Screen

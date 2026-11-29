@@ -17,6 +17,8 @@ export default function Profile() {
   const quiz = useStore((s) => s.quiz);
   const sessions = useStore((s) => s.sessions);
   const signOut = useStore((s) => s.signOut);
+  const companion = useStore((s) => s.companion);
+  const memories = useStore((s) => s.memories.length);
   const [confirm, setConfirm] = useState(false);
   if (!account) return null;
 
@@ -45,10 +47,11 @@ export default function Profile() {
           </Text>
           <Text style={{ color: '#CFE3D9', fontSize: 14, lineHeight: 19 }}>{status}</Text>
         </View>
-        <Mug size={84} tint="#2F7A63" mood="happy" />
+        <Mug size={84} tint={companion?.color === '#1F5C4A' || !companion ? '#2F7A63' : companion.color} mood="happy" />
       </View>
 
       <View>
+        <Row icon="cafe-outline" label={companion ? `${companion.name}, your companion` : 'Your companion'} detail={`${memories} ${memories === 1 ? 'memory' : 'memories'}`} onPress={() => router.push('/companion')} />
         <Row icon="notifications-outline" label="Notifications" onPress={() => router.push('/notifications')} />
         <Row icon="card-outline" label="Manage subscription" onPress={() => router.push('/subscription')} />
         <Row icon="lock-closed-outline" label="Privacy and data" detail={handle ? `Posting in groups as ${handle}` : undefined} onPress={() => router.push('/privacy')} />

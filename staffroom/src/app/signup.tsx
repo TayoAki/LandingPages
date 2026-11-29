@@ -28,7 +28,7 @@ export default function Signup() {
     setTried(true);
     if (!ok) return;
     createAccount(name.trim().split(/\s+/)[0], email.trim().toLowerCase());
-    router.replace('/plan');
+    router.replace('/meet');
   };
 
   return (
@@ -48,7 +48,7 @@ export default function Signup() {
         error={tried ? errs.email : undefined}
       />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" error={tried ? errs.password : undefined} />
-      <SocialButtons onPick={(provider) => { socialSignUp(provider); router.replace('/plan'); }} />
+      <SocialButtons onPick={(provider) => { socialSignUp(provider); router.replace('/meet'); }} />
       <Notice icon="lock-closed-outline">
         Use a personal email, not your school one. Your district is never told you are here, and nothing in this app is shared with your employer.
       </Notice>

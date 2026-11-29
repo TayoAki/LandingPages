@@ -11,6 +11,7 @@ export default function TabLayout() {
   const signedIn = useStore((s) => s.signedIn && !!s.account);
   const sub = useStore((s) => s.sub);
   const insets = useSafeAreaInsets();
+  const companionName = useStore((s) => s.companion?.name ?? 'Home');
   if (!signedIn) return <Redirect href="/welcome" />;
   if (!hasAccess(sub)) return <Redirect href="/paywall" />;
 
@@ -29,7 +30,7 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
         sceneStyle: { backgroundColor: c.bg },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: icon('home-outline', 'home') }} />
+      <Tabs.Screen name="index" options={{ title: companionName, tabBarIcon: icon('cafe-outline', 'cafe') }} />
       <Tabs.Screen name="therapy" options={{ title: 'Therapy', tabBarIcon: icon('videocam-outline', 'videocam') }} />
       <Tabs.Screen name="groups" options={{ title: 'Groups', tabBarIcon: icon('people-outline', 'people') }} />
       <Tabs.Screen name="tools" options={{ title: 'Tools', tabBarIcon: icon('leaf-outline', 'leaf') }} />

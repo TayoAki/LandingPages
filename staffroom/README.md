@@ -1,8 +1,8 @@
 # Staffroom
 
 A React Native (Expo SDK 58, Expo Router) app: $19/month therapy for burned-out teachers.
-15-minute video sessions with licensed therapists, anonymous peer groups and short guided
-resets for classroom situations.
+An AI companion you talk to every day, 15-minute video sessions with licensed therapists,
+anonymous peer groups and short guided resets for classroom situations.
 
 ## Run it
 
@@ -16,11 +16,33 @@ npx expo start
 
 Press `i` for the iOS simulator, `a` for Android, or `w` for web. Typecheck with `npm run typecheck`.
 
+## The companion
+
+The home tab is a character you talk to, in the style of Tolan. It has a name, color and
+personality you choose (`meet`), remembers what you tell it (`memories`), offers one
+intention a day, and has a plant that grows each day you talk (`companion`).
+
+- `src/lib/companion.ts` holds the logic. Crisis language is caught on the device first and
+  always gets the hotline reply; it is never sent to a model.
+- Without configuration, replies come from a small scripted responder in that file.
+- For real replies, run the server and point the app at it:
+
+```bash
+cd server && npm install && ANTHROPIC_API_KEY=... npm start
+```
+
+```bash
+EXPO_PUBLIC_COMPANION_URL=http://localhost:8787 npx expo start
+```
+
+The server (`server/companion.mjs`) calls Claude Opus 5.5 with a refusal fallback enabled.
+It has no auth or rate limiting yet; add both before exposing it.
+
 ## The 17 flows
 
 | # | Flow | Route files (`src/app/`) |
 |---|---|---|
-| 1 | Onboarding and burnout check | `welcome`, `quiz`, `signup` |
+| 1 | Onboarding and burnout check | `welcome`, `quiz`, `signup`, `meet` |
 | 2 | Personalized plan reveal | `plan` |
 | 3 | Paywall and subscribe | `paywall` |
 | 4 | Log in and account recovery | `login`, `verify` |
@@ -38,7 +60,7 @@ Press `i` for the iOS simulator, `a` for Android, or `w` for web. Typecheck with
 | 16 | Manage or cancel subscription | `subscription` |
 | 17 | Settings, notifications and privacy | `(tabs)/profile`, `notifications`, `privacy` |
 
-`(tabs)/index` is the Today screen that links into most of them.
+`(tabs)/index` is the companion home. Its menu links into most of the flows.
 
 ## Layout
 
@@ -60,6 +82,8 @@ There is no backend yet. Everything below runs on local state and is marked `TOD
 - **Therapists, availability, groups, posts:** seed data in `data.ts` and generated slots in `time.ts`.
 - **Notifications, app lock, app-switcher privacy:** preferences are saved but nothing is scheduled or enforced.
 - **Moderation and reports:** reports hide content locally. No moderator queue exists.
+- **Companion replies:** scripted on the device unless the server is running. The server call has not been exercised against the live API in this repo's checks.
+- **Voice:** replies can be read aloud. Speaking to the companion is not built; use keyboard dictation.
 - **Chat:** group live chat and in-call chat are local only. Nobody else receives the messages.
 - **Therapist portraits:** drawn illustrations in `art.tsx`, not photos.
 

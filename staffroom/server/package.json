@@ -1,0 +1,7 @@
+{
+  "name": "staffroom-companion-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node companion.mjs" },
+  "dependencies": { "@anthropic-ai/sdk": "latest" }
+}
