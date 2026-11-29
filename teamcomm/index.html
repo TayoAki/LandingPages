@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TeamComm — one place for every team update</title>
 <meta name="description" content="TeamComm is the messaging hub for youth sports: updates by team, event type and priority, so nobody misses a game change.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,19 +18,24 @@
     </div>
     <button class="rail-btn" data-action="view" data-v="home" aria-label="Home">
       <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span class="rail-label" aria-hidden="true">Home</span>
     </button>
     <button class="rail-btn" data-action="search" aria-label="Search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span class="rail-label" aria-hidden="true">Search</span>
     </button>
     <button class="rail-btn" data-action="view" data-v="alerts" aria-label="Alerts">
       <svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>
       <span class="badge" id="railBadge" hidden></span>
+      <span class="rail-label" aria-hidden="true">Alerts</span>
     </button>
     <button class="rail-btn" data-action="view" data-v="files" aria-label="Files and forms">
       <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>
+      <span class="rail-label" aria-hidden="true">Files</span>
     </button>
     <button class="rail-btn" data-action="view" data-v="settings" aria-label="Settings">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+      <span class="rail-label" aria-hidden="true">Settings</span>
     </button>
     <button class="rail-avatar" data-action="role" id="railAvatar" aria-label="Switch between coach and parent view"></button>
   </nav>
@@ -38,13 +43,18 @@
   <aside class="sidebar" id="sidebar" aria-label="Teams and channels"></aside>
 
   <main class="main">
+    <header class="mhead" id="mhead"></header>
     <div class="tabs" id="tabs"></div>
+    <div class="chips" id="chips"></div>
     <div class="content" id="content" tabindex="-1"></div>
   </main>
 
   <aside class="rightbar" id="rightbar" aria-label="This week"></aside>
 
   <footer class="bottombar" id="bottombar"></footer>
+  <button class="fab" id="fab" data-action="compose" aria-label="New update" hidden>
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>
+  </button>
   <div class="scrim" data-action="close-drawers"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

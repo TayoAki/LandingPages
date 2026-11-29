@@ -91,7 +91,8 @@
     draft: { ch: 'games', prio: 'important', title: '', body: '' },
   }, load());
   if (!TEAMS[state.team]) state.team = 'u10';
-  const ui = { menu: false, panel: false, side: false };
+  const ui = { menu: false, panel: false, compose: false, search: false };
+  const isPhone = () => matchMedia('(max-width: 720px)').matches;
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ } }
@@ -184,7 +185,8 @@
   function composerHTML() {
     const d = state.draft, t = team();
     const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
-    return `<form class="composer" id="composer">
+    return `<form class="composer" id="composer" aria-label="New update">
+      <div class="sheet-head"><strong>New update</strong><button type="button" class="link" data-action="close-drawers">Cancel</button></div>
       <span class="avatar" aria-hidden="true">${me().init}</span>
       <div>
         <input type="text" id="dTitle" maxlength="90" placeholder="What changed? e.g. Practice moved to 6:00" aria-label="Update headline" value="${esc(d.title)}">
@@ -199,15 +201,23 @@
     </form>`;
   }
 
+  function feedList() {
+    const q = state.q.trim().toLowerCase();
+    const list = teamMsgs().filter(m =>
+      (state.channel === 'all' || m.ch === state.channel) &&
+      (state.prio === 'all' || m.prio === state.prio) &&
+      (!q || (m.title + ' ' + m.body).toLowerCase().includes(q)));
+    return {
+      title: (state.channel === 'all' ? 'Latest updates' : CH_NAME[state.channel]) + (q ? ` matching “${state.q.trim()}”` : ''),
+      html: list.length ? list.map(m => msgHTML(m)).join('') : `<div class="empty">No updates here${q || state.prio !== 'all' ? ' for this filter' : ' yet'}.</div>`,
+    };
+  }
+
   function updatesHTML() {
     const t = team(), msgs = teamMsgs(), evs = EVENTS.filter(e => e.team === state.team);
     const game = evs.find(e => e.type === 'game'), prac = evs.find(e => e.type === 'practice');
     const need = msgs.filter(needsMe);
-    const q = state.q.trim().toLowerCase();
-    const list = msgs.filter(m =>
-      (state.channel === 'all' || m.ch === state.channel) &&
-      (state.prio === 'all' || m.prio === state.prio) &&
-      (!q || (m.title + ' ' + m.body).toLowerCase().includes(q)));
+    const feed = feedList();
     const evCard = (e, kicker) => e ? `<button class="card" data-action="tab" data-id="schedule">
         <span class="card-kicker">${kicker} · ${until(e.date)}</span>
         <span class="card-big">${fmtDay(e.date)} ${e.time}</span>
@@ -218,7 +228,8 @@
       `<button class="pill${state.prio === v ? ' on' : ''}" data-action="prio" data-id="${v}" aria-pressed="${state.prio === v}">${l}</button>`).join('');
     const sum = need.length ? `${need.length} update${need.length > 1 ? 's' : ''} need${need.length > 1 ? '' : 's'} a look` : "You're caught up";
     return `
-      <header class="page-head">
+      ${ui.search || state.q ? `<input class="search m-search" id="msearch" type="search" placeholder="Search updates" aria-label="Search updates" value="${esc(state.q)}">` : ''}
+      <header class="page-head team-head">
         <h1>${esc(t.name)}</h1>
         <p>${sum}${game ? ` · next game ${fmtDay(game.date)} at ${game.time}` : ''}</p>
       </header>
@@ -232,11 +243,11 @@
         </button>
       </div>
       <div class="section-row">
-        <h2>${state.channel === 'all' ? 'Latest updates' : CH_NAME[state.channel]}${q ? ` matching “${esc(state.q.trim())}”` : ''}</h2>
-        ${pills}
+        <h2 id="feedTitle">${esc(feed.title)}</h2>
+        <div class="pills">${pills}</div>
         <button class="link" data-action="read-all">Mark all read</button>
       </div>
-      <div class="feed">${list.length ? list.map(m => msgHTML(m)).join('') : `<div class="empty">No updates here${q || state.prio !== 'all' ? ' for this filter' : ' yet'}.</div>`}</div>
+      <div class="feed" id="feedWrap">${feed.html}</div>
       ${state.role === 'coach' ? composerHTML() : ''}`;
   }
 
@@ -326,13 +337,12 @@
 
   function renderMain() {
     const drawerBtns = `<span class="tabs-spacer"></span><button class="icon-btn panel" data-action="panel">This week</button>`;
-    const menuBtn = `<button class="icon-btn menu" data-action="side" aria-label="Teams and channels">☰</button>`;
     $('#tabs').innerHTML = state.view === 'home'
-      ? menuBtn + `<div role="tablist" style="display:contents">${TABS.map(([id, l]) => `<button class="tab${state.tab === id ? ' on' : ''}" role="tab" aria-selected="${state.tab === id}" data-action="tab" data-id="${id}">${l}</button>`).join('')}</div>` + drawerBtns
-      : menuBtn + `<span class="tabs-title">${VIEW_TITLE[state.view]}</span><button class="link" data-action="view" data-v="home">Back to team</button>` + drawerBtns;
+      ? `<div role="tablist" style="display:contents">${TABS.map(([id, l]) => `<button class="tab${state.tab === id ? ' on' : ''}" role="tab" aria-selected="${state.tab === id}" data-action="tab" data-id="${id}">${l}</button>`).join('')}</div>` + drawerBtns
+      : `<span class="tabs-title">${VIEW_TITLE[state.view]}</span><button class="link" data-action="view" data-v="home">Back to team</button>` + drawerBtns;
     const html = state.view === 'alerts' ? alertsHTML() : state.view === 'files' ? filesHTML() : state.view === 'settings' ? settingsHTML()
       : state.tab === 'schedule' ? scheduleHTML() : state.tab === 'roster' ? rosterHTML() : updatesHTML();
-    $('#content').innerHTML = html;
+    $('#content').innerHTML = html + `<p class="m-status">${statusHTML()}</p>`;
   }
 
   /* ---------- render: right bar, bottom bar, rail ---------- */
@@ -366,6 +376,41 @@
       <div><div class="rb-label">Carpool</div>${rides}</div>`;
   }
 
+  function statusHTML() {
+    const t = team(), latest = teamMsgs().find(m => !m.mine);
+    return `<span class="ok">All updates delivered</span><span class="opt">${me().label}</span><span class="grow"></span>
+      ${latest ? `<span class="opt">Latest read by ${latest.seen} of ${t.families} families</span>` : ''}<span>Team plan · $399/yr</span>`;
+  }
+
+  // phone header: team switcher, this-week panel, role avatar
+  function renderHead() {
+    const t = team();
+    const crest = id => `<span class="crest" style="background:${TEAMS[id].color}">${TEAMS[id].short}</span>`;
+    const menu = ui.menu ? `<div class="team-menu" role="menu">${Object.keys(TEAMS).map(id => {
+      const n = teamMsgs(id).filter(m => !isRead(m)).length;
+      return `<button role="menuitem" data-action="team" data-id="${id}">${crest(id)}<span><span class="team-name">${esc(TEAMS[id].name)}</span><br><span class="team-sub">${TEAMS[id].sport} · ${TEAMS[id].families} families</span></span>${n ? `<span class="count" style="margin-left:auto">${n}</span>` : ''}</button>`;
+    }).join('')}</div>` : '';
+    $('#mhead').innerHTML = `
+      <div class="team-switch">
+        <button class="mhead-team" data-action="menu" aria-haspopup="menu" aria-expanded="${ui.menu}">
+          ${crest(state.team)}<span class="team-name">${esc(t.name)}</span><span class="chev" aria-hidden="true">⌄</span>
+        </button>${menu}
+      </div>
+      <button class="link mhead-week" data-action="panel">This week</button>
+      <button class="avatar" data-action="role" aria-label="${me().label}. Switch between coach and parent view">${me().init}</button>`;
+  }
+
+  // phone channel row: the sidebar's channels as one swipeable line
+  function renderChips() {
+    const el = $('#chips'), msgs = teamMsgs();
+    el.hidden = !(state.view === 'home' && state.tab === 'updates');
+    el.innerHTML = CHANNELS.map(([id, name]) => {
+      const unread = (id === 'all' ? msgs : msgs.filter(m => m.ch === id)).filter(m => !isRead(m));
+      const on = state.channel === id;
+      return `<button class="pill${on ? ' on' : ''}" data-action="channel" data-id="${id}" aria-pressed="${on}">${name}${unread.length ? `<span class="count${unread.some(m => m.prio === 'urgent') ? ' hot' : ''}" aria-label="${unread.length} unread">${unread.length}</span>` : ''}</button>`;
+    }).join('');
+  }
+
   function renderChrome() {
     const t = team(), latest = teamMsgs().find(m => !m.mine);
     const alerts = allMsgs().filter(needsMe).length;
@@ -375,30 +420,30 @@
       on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
     });
     const av = $('#railAvatar'); av.textContent = me().init; av.title = `${me().label} · click to switch`;
-    $('#bottombar').innerHTML = `<span class="ok">All updates delivered</span><span class="opt">${me().label}</span><span class="grow"></span>
-      ${latest ? `<span class="opt">Latest read by ${latest.seen} of ${t.families} families</span>` : ''}<span>Team plan · $399/yr</span>`;
-    const app = $('#app'); app.classList.toggle('show-panel', ui.panel); app.classList.toggle('show-side', ui.side);
+    $('#bottombar').innerHTML = statusHTML();
+    $('#fab').hidden = !(state.role === 'coach' && state.view === 'home' && state.tab === 'updates');
+    const app = $('#app'); app.classList.toggle('show-panel', ui.panel); app.classList.toggle('show-compose', ui.compose);
   }
 
-  function render() { renderSidebar(); renderMain(); renderRight(); renderChrome(); save(); }
+  function render() { renderSidebar(); renderHead(); renderChips(); renderMain(); renderRight(); renderChrome(); save(); }
 
   /* ---------- events ---------- */
-  function go(patch) { Object.assign(state, patch); ui.menu = false; ui.side = false; render(); $('#content').scrollTop = 0; }
+  function go(patch) { Object.assign(state, patch); ui.menu = ui.compose = false; render(); $('#content').scrollTop = 0; }
 
   const actions = {
     view: el => go({ view: el.dataset.v }),
-    search: () => { ui.side = true; go({ view: 'home', tab: 'updates' }); ui.side = true; renderChrome(); $('#search').focus(); },
+    search: () => { ui.search = true; go({ view: 'home', tab: 'updates' }); $(isPhone() ? '#msearch' : '#search').focus(); },
     role: () => { state.role = state.role === 'coach' ? 'parent' : 'coach'; render(); toast(`Switched to ${me().label.toLowerCase()}`); },
     'set-role': el => { state.role = el.dataset.id; render(); },
-    menu: () => { ui.menu = !ui.menu; renderSidebar(); },
+    menu: () => { ui.menu = !ui.menu; renderSidebar(); renderHead(); },
     team: el => go({ team: el.dataset.id, channel: 'all', prio: 'all', q: '' }),
     channel: el => go({ view: 'home', tab: 'updates', channel: el.dataset.id }),
     tab: el => go({ view: 'home', tab: el.dataset.id }),
     prio: el => { state.prio = el.dataset.id; render(); },
     needs: () => go({ view: 'alerts' }),
     panel: () => { ui.panel = !ui.panel; renderChrome(); },
-    side: () => { ui.side = !ui.side; renderChrome(); },
-    'close-drawers': () => { ui.panel = ui.side = false; renderChrome(); },
+    compose: () => { ui.compose = true; renderChrome(); $('#dTitle').focus(); },
+    'close-drawers': () => { ui.panel = ui.compose = false; renderChrome(); },
     read: el => { if (!state.read[el.dataset.id]) { state.read[el.dataset.id] = true; render(); } },
     'read-all': () => { teamMsgs().forEach(m => { state.read[m.id] = true; }); render(); toast('All caught up'); },
     ack: el => { const id = el.dataset.id; state.ack[id] = !state.ack[id]; state.read[id] = true; render(); },
@@ -413,19 +458,25 @@
 
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-action]');
-    if (ui.menu && !e.target.closest('.team-switch')) { ui.menu = false; renderSidebar(); }
+    if (ui.menu && !e.target.closest('.team-switch')) { ui.menu = false; renderSidebar(); renderHead(); }
     if (!el) return;
     // a click on a control inside a message shouldn't also count as the message click
     actions[el.dataset.action]?.(el, e);
   });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && (ui.menu || ui.panel || ui.side)) { ui.menu = ui.panel = ui.side = false; renderSidebar(); renderChrome(); }
+    if (e.key === 'Escape' && (ui.menu || ui.panel || ui.compose)) { ui.menu = ui.panel = ui.compose = false; renderSidebar(); renderHead(); renderChrome(); }
   });
 
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.id === 'search') { state.q = t.value; if (state.view !== 'home' || state.tab !== 'updates') { state.view = 'home'; state.tab = 'updates'; } renderMain(); save(); }
+    if (t.id === 'search' || t.id === 'msearch') {
+      state.q = t.value; save();
+      if (state.view === 'home' && state.tab === 'updates') {
+        // update the list in place so the field keeps focus and the phone keyboard stays up
+        const f = feedList(); $('#feedWrap').innerHTML = f.html; $('#feedTitle').textContent = f.title;
+      } else { state.view = 'home'; state.tab = 'updates'; renderChips(); renderMain(); renderChrome(); }
+    }
     else if (t.id === 'dTitle') { state.draft.title = t.value; save(); }
     else if (t.id === 'dBody') { state.draft.body = t.value; save(); }
   });
@@ -447,6 +498,7 @@
     if (!title) { toast('Add a headline so families know what changed'); $('#dTitle').focus(); return; }
     state.posts.unshift({ id: 'p' + Date.now(), team: state.team, ch: d.ch, prio: d.prio, ts: Date.now(), seen: 0, title, body: d.body.trim(), by: team().coach, mine: true });
     state.draft = { ...d, title: '', body: '' };
+    ui.search = false;
     go({ channel: 'all', prio: 'all', q: '' });
     toast(`Sent to ${team().families} families${d.prio === 'urgent' ? ' with an urgent push' : ''}`);
   });
