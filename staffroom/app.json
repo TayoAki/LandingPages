@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Staffroom",
+    "slug": "staffroom",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.staffroom.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.staffroom.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Staffroom uses your camera for video sessions with your therapist.",
+          "microphonePermission": "Staffroom uses your microphone for video sessions with your therapist.",
+          "barcodeScannerEnabled": false
+        }
+      ],
+      "expo-font"
+    ],
+    "scheme": "staffroom"
+  }
+}
