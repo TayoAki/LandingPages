@@ -10,6 +10,7 @@ describe.skipIf(!url)("app", () => {
   let pool: typeof import("../src/db.js").pool;
   let reply: AssistantResult;
   const seen: { history: unknown[]; sources: string[] }[] = [];
+  const priced: string[][] = [];
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -24,6 +25,10 @@ describe.skipIf(!url)("app", () => {
     const { createApp } = await import("../src/app.js");
     app = createApp({
       assistantReady: true,
+      priceCheck: async (lines) => {
+        priced.push(lines.map((l) => l.product));
+        return new Map(lines.map((l) => [l.key, l.product === "Gloves" ? { sameProduct: { vendor: "Other Supply", price: 9, url: "https://example.com/gloves" } } : { note: "No lower price found" }]));
+      },
       assistant: async ({ history, connectors }) => {
         seen.push({ history, sources: connectors.map((c) => c.source) });
         return reply;
@@ -49,7 +54,7 @@ describe.skipIf(!url)("app", () => {
     expect((await app.request("/")).status).toBe(200);
 
     const cookie = await signUp("a@example.com");
-    const page = await app.request("/app", { headers: { Cookie: cookie } });
+    const page = await app.request("/app/assistant", { headers: { Cookie: cookie } });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("2 of 2 requests left");
 
@@ -90,7 +95,7 @@ describe.skipIf(!url)("app", () => {
 
     // Bob can't read or continue Alice's conversation.
     expect((await json("/api/chat", { conversationId: data.conversationId, message: "more" }, bob)).status).toBe(404);
-    const bobView = await (await app.request(`/app?c=${data.conversationId}`, { headers: { Cookie: bob } })).text();
+    const bobView = await (await app.request(`/app/assistant?c=${data.conversationId}`, { headers: { Cookie: bob } })).text();
     expect(bobView).not.toContain("ABC");
 
     // A follow-up carries the earlier turns, and the monthly allowance (2 here) is enforced.
@@ -100,6 +105,39 @@ describe.skipIf(!url)("app", () => {
     const blocked = await json("/api/chat", { message: "one more" }, alice);
     expect(blocked.status).toBe(402);
     expect(((await blocked.json()) as { message: string }).message).toContain("Upgrade");
+  });
+
+  test("savings: import history, price check the biggest products, turn savings into an order", async () => {
+    const cookie = await signUp("erin@example.com");
+    const get = async (path: string) => (await app.request(path, { headers: { Cookie: cookie } })).text();
+    expect(await get("/app")).toContain("sample order history");
+
+    const form = (path: string, fields: Record<string, string>) =>
+      app.request(path, { method: "POST", headers: { Origin: ORIGIN, Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
+    expect((await form("/app/purchases", { csv: "date,vendor,product\n2026-01-01,A,B" })).status).toBe(400);
+    const today = new Date().toISOString().slice(0, 10);
+    const csv = ["date,vendor,sku,product,quantity,unit_price,location", `${today},Acme,G1,Gloves,10,12.00,North`, `${today},Acme,M1,Masks,2,8.00,North`].join("\n");
+    expect((await form("/app/purchases", { csv })).status).toBe(302);
+    const before = await get("/app");
+    expect(before).not.toContain("sample order history");
+    expect(before).toContain("No prices checked yet");
+
+    const checked = await json("/api/price-check", {}, cookie);
+    expect(checked.status).toBe(200);
+    expect(priced.at(-1)).toEqual(["Gloves", "Masks"]); // biggest yearly spend first
+    const after = await get("/app");
+    expect(after).toContain("https://example.com/gloves");
+    expect(after).toContain("Every product has been checked");
+    expect(await get("/app/billing")).toContain("<b>1</b> of 2");
+
+    expect((await json("/api/savings/order", {}, cookie)).status).toBe(200);
+    const orders = await get("/app/orders");
+    expect(orders).toContain("Reorder at lower prices (1 products)");
+    expect(orders).toContain("You last paid $12.00 at Acme");
+
+    expect((await form("/app/spend/budget", { budget: "100" })).status).toBe(302);
+    const spend = await get("/app/spend");
+    expect(spend).toContain("$36.00 over budget"); // 10 x $12 + 2 x $8 = $136 this month
   });
 
   test("a failed assistant call is not charged", async () => {

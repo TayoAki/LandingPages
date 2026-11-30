@@ -1,0 +1,22 @@
+date,vendor,sku,product,manufacturer,quantity,unit_price,location
+2025-12-08,Patterson Dental,13-1100,CaviWipes Disinfecting Towelettes 160/canister,Metrex,12,11.95,Downtown Dental
+2026-03-16,Patterson Dental,13-1100,CaviWipes Disinfecting Towelettes 160/canister,Metrex,12,12.45,Riverside Dental
+2026-07-20,Patterson Dental,13-1100,CaviWipes Disinfecting Towelettes 160/canister,Metrex,24,12.95,Downtown Dental
+2026-10-12,Patterson Dental,13-1100,CaviWipes Disinfecting Towelettes 160/canister,Metrex,12,13.49,Northgate Dental
+2026-01-12,Henry Schein,01-A1400,Septocaine Articaine HCl 4% with Epinephrine 1:100000 50/box,Septodont,6,68.50,Downtown Dental
+2026-05-18,Henry Schein,01-A1400,Septocaine Articaine HCl 4% with Epinephrine 1:100000 50/box,Septodont,8,71.25,Riverside Dental
+2026-09-21,Henry Schein,01-A1400,Septocaine Articaine HCl 4% with Epinephrine 1:100000 50/box,Septodont,6,73.90,Downtown Dental
+2025-12-15,Henry Schein,6855A2B,Filtek Supreme Ultra Universal Restorative A2 Body 4g syringe,3M,10,112.00,Downtown Dental
+2026-04-13,Henry Schein,6855A2B,Filtek Supreme Ultra Universal Restorative A2 Body 4g syringe,3M,8,118.40,Riverside Dental
+2026-08-17,Henry Schein,6855A2B,Filtek Supreme Ultra Universal Restorative A2 Body 4g syringe,3M,10,121.75,Northgate Dental
+2026-01-26,Darby Dental,GPM-NIT-M,Halyard Purple Nitrile Exam Gloves Medium 100/box,Halyard,40,15.80,Downtown Dental
+2026-06-08,Darby Dental,GPM-NIT-M,Halyard Purple Nitrile Exam Gloves Medium 100/box,Halyard,40,16.90,Riverside Dental
+2026-10-26,Darby Dental,GPM-NIT-M,Halyard Purple Nitrile Exam Gloves Medium 100/box,Halyard,30,17.45,Northgate Dental
+2026-02-09,Patterson Dental,GCIBL,Crosstex Isofluid Earloop Mask Level 1 Blue 50/box,Crosstex,30,10.25,Downtown Dental
+2026-07-06,Patterson Dental,GCIBL,Crosstex Isofluid Earloop Mask Level 1 Blue 50/box,Crosstex,30,10.95,Riverside Dental
+2026-02-23,Henry Schein,678779,Aquasil Ultra+ LV Regular Set 4 x 50ml cartridges,Dentsply Sirona,4,142.00,Downtown Dental
+2026-08-03,Henry Schein,678779,Aquasil Ultra+ LV Regular Set 4 x 50ml cartridges,Dentsply Sirona,4,149.50,Northgate Dental
+2026-03-02,Darby Dental,MRP-SS-2,Medicom Safe-Seal Self-Sealing Sterilization Pouches 3.5 x 9 200/box,Medicom,20,9.40,Downtown Dental
+2026-09-07,Darby Dental,MRP-SS-2,Medicom Safe-Seal Self-Sealing Sterilization Pouches 3.5 x 9 200/box,Medicom,20,10.15,Riverside Dental
+2026-04-20,Patterson Dental,HS-SE-100,Surgical Aspirator Tips 1/8 inch green 25/bag,Plasdent,16,7.80,Downtown Dental
+2026-10-05,Patterson Dental,HS-SE-100,Surgical Aspirator Tips 1/8 inch green 25/bag,Plasdent,16,8.35,Northgate Dental

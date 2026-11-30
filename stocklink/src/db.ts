@@ -41,5 +41,33 @@ export async function migrateAppTables() {
       approved_at timestamptz
     );
     create index if not exists orders_user on orders (user_id, created_at desc);
+    alter table account_settings add column if not exists monthly_budget numeric;
+    create table if not exists purchases (
+      id bigserial primary key,
+      user_id text not null,
+      date date not null,
+      vendor text not null,
+      sku text not null default '',
+      product text not null,
+      manufacturer text,
+      quantity numeric not null,
+      unit_price numeric not null,
+      location text
+    );
+    create index if not exists purchases_user on purchases (user_id, date);
+    create table if not exists price_findings (
+      user_id text not null,
+      product_key text not null,
+      finding jsonb not null,
+      checked_at timestamptz not null default now(),
+      primary key (user_id, product_key)
+    );
+    create table if not exists usage_events (
+      id bigserial primary key,
+      user_id text not null,
+      kind text not null,
+      created_at timestamptz not null default now()
+    );
+    create index if not exists usage_events_user on usage_events (user_id, created_at);
   `);
 }

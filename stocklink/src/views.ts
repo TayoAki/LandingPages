@@ -5,12 +5,12 @@ import { esc, renderReply } from "./render.js";
 import type { Location, Plan, StockLevel } from "./types.js";
 
 export { esc, renderReply };
-const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+export const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 const CSS = `
-:root { --bg:#f6f7f9; --card:#fff; --text:#16202a; --muted:#66727f; --line:#e3e7ec; --accent:#0b7a6e; --on-accent:#fff; --warn:#b4480b; --warn-bg:#fdf0e6; --user:#e6f3f1; }
+:root { --bg:#f6f7f9; --card:#fff; --text:#16202a; --muted:#66727f; --line:#e3e7ec; --accent:#0b7a6e; --on-accent:#fff; --warn:#b4480b; --warn-bg:#fdf0e6; --user:#e6f3f1; --series-1:#257de0; --series-2:#00b894; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#10151a; --card:#182028; --text:#e8edf2; --muted:#93a0ad; --line:#28333e; --accent:#4fd1c0; --on-accent:#06201c; --warn:#ffa366; --warn-bg:#3a2415; --user:#16332f; }
+  :root { --bg:#10151a; --card:#182028; --text:#e8edf2; --muted:#93a0ad; --line:#28333e; --accent:#4fd1c0; --on-accent:#06201c; --warn:#ffa366; --warn-bg:#3a2415; --user:#16332f; --series-1:#338ced; --series-2:#00a888; }
 }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
@@ -51,13 +51,13 @@ button:disabled { opacity:.5; cursor:default; }
 .price { font-size:30px; font-weight:700; } ul.plain { padding-left:18px; margin:8px 0 16px; }
 `;
 
-type Nav = "assistant" | "stock" | "orders" | "settings" | "billing";
+export type Nav = "savings" | "assistant" | "stock" | "orders" | "spend" | "settings" | "billing";
 
 export function layout(input: { title: string; body: string; user?: { email: string }; active?: Nav; narrow?: boolean; script?: string }) {
   const link = (id: Nav, href: string, label: string) => `<a href="${href}"${input.active === id ? ' class="on"' : ""}>${label}</a>`;
   const nav = input.user
-    ? `${link("assistant", "/app", "Assistant")}${link("stock", "/app/stock", "Stock")}${link("orders", "/app/orders", "Orders")}${link("settings", "/app/settings", "Settings")}${link("billing", "/app/billing", "Billing")}<button class="ghost" id="signout">Sign out</button>`
-    : `<a href="/sign-in">Sign in</a><a class="btn" href="/sign-up">Start free</a>`;
+    ? `${link("savings", "/app", "Savings")}${link("assistant", "/app/assistant", "Shop with AI")}${link("orders", "/app/orders", "Orders")}${link("spend", "/app/spend", "Spend")}${link("stock", "/app/stock", "Inventory")}${link("settings", "/app/settings", "Settings")}${link("billing", "/app/billing", "Billing")}<button class="ghost" id="signout">Sign out</button>`
+    : `<a href="/sign-in">Sign in</a><a class="btn" href="/sign-up">Free price check</a>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -85,23 +85,26 @@ ${input.script ?? ""}
 
 export function landingPage() {
   return layout({
-    title: "Buy less, miss nothing",
+    title: "Lower your dental supply costs",
     body: `
 <section class="hero">
-  <h1>The purchasing assistant that checks your own shelves first</h1>
-  <p>Tell it what you need. StockLink looks across all your locations, moves spare stock before you buy more, and finds the things nobody remembers to order.</p>
-  <a class="btn" href="/sign-up">Start free</a>
+  <h1>Lower your dental supply costs</h1>
+  <p>Import your order history and our AI checks every product against prices across dental suppliers. See what you are overpaying on, switch to the better price or a cheaper equivalent, and order from one place.</p>
+  <a class="btn" href="/sign-up">Get a free price check</a>
 </section>
 <section class="grid">
-  <div class="card"><h2>Ask for anything</h2><p class="muted">"I need 15 fire extinguishers." It works out the right type, the brackets, signs and inspection tags that go with them, and finds suppliers with current prices.</p></div>
-  <div class="card"><h2>Move before you buy</h2><p class="muted">One clinic is short of gloves while another has a year's supply. StockLink spots it and proposes the transfer, including stock that would otherwise expire.</p></div>
-  <div class="card"><h2>You approve, always</h2><p class="muted">Every request ends as a draft order with links and prices. Nothing is bought until a person says so.</p></div>
+  <div class="card"><h2>1. See what you are overpaying on</h2><p class="muted">Paste an export of your past orders. You get a report of which products cost less elsewhere, with a link to each price we found.</p></div>
+  <div class="card"><h2>2. Swap in cheaper equivalents</h2><p class="muted">For gloves, masks, pouches and other commodities, the AI suggests a lower-priced alternative and says what differs. Clinical products stay your call.</p></div>
+  <div class="card"><h2>3. Order in one place</h2><p class="muted">Turn the savings into one order across suppliers, or ask the assistant for anything else you need. Nothing is bought until you approve it.</p></div>
+  <div class="card"><h2>4. Control what you spend</h2><p class="muted">Spend by supplier, location and month against a monthly budget, so purchasing decisions rest on real numbers.</p></div>
+  <div class="card"><h2>Use what you already own</h2><p class="muted">With several locations, StockLink checks whether another clinic has spare stock before you buy more, including stock that would otherwise expire.</p></div>
 </section>
 <h2 style="margin:36px 0 12px">Pricing</h2>
 <section class="grid">
-  <div class="card"><h2>${PLANS.free.name}</h2><div class="price">$0</div><ul class="plain"><li>${PLANS.free.requests} assistant requests a month</li><li>Stock from a spreadsheet</li><li>Transfer-before-buy plan</li></ul><a class="btn" href="/sign-up">Start free</a></div>
-  <div class="card"><h2>${PLANS.pro.name}</h2><div class="price">$${PLANS.pro.price}<span class="muted" style="font-size:15px;font-weight:400"> / month</span></div><ul class="plain"><li>${PLANS.pro.requests} assistant requests a month</li><li>Live stock from Shopify and Square</li><li>Everything in Free</li></ul><a class="btn" href="/sign-up">Start free, upgrade later</a></div>
-</section>`,
+  <div class="card"><h2>${PLANS.free.name}</h2><div class="price">$0</div><ul class="plain"><li>${PLANS.free.requests} AI requests a month (each checks 5 products or answers one question)</li><li>Savings report and spend tracking</li><li>Inventory from a spreadsheet</li></ul><a class="btn" href="/sign-up">Start free</a></div>
+  <div class="card"><h2>${PLANS.pro.name}</h2><div class="price">$${PLANS.pro.price}<span class="muted" style="font-size:15px;font-weight:400"> / month</span></div><ul class="plain"><li>${PLANS.pro.requests} AI requests a month</li><li>Live inventory from Shopify and Square</li><li>Everything in Free</li></ul><a class="btn" href="/sign-up">Start free, upgrade later</a></div>
+</section>
+<p class="muted" style="margin-top:24px;font-size:13px">StockLink compares publicly listed prices. It is not a supplier and does not negotiate contract pricing; prices behind a supplier login are not included.</p>`,
   });
 }
 
@@ -172,15 +175,15 @@ export function assistantPage(input: {
   usage: { plan: PlanName; used: number; limit: number };
   ready: boolean;
 }) {
-  const examples = ["I need 15 fire extinguishers for our three clinics", "What is running low, and what can we move instead of buying?", "What stock is about to expire?"];
+  const examples = ["Find the best price on Level 3 masks, 50 per box", "I need 15 fire extinguishers for our three clinics", "What is running low, and what can we move instead of buying?", "What stock is about to expire?"];
   const left = Math.max(0, input.usage.limit - input.usage.used);
   return layout({
     title: "Assistant",
     user: input.user,
     active: "assistant",
     body: `
-<h1>Assistant</h1>
-<p class="sub">Ask about your stock, or tell it what you need to buy. ${left} of ${input.usage.limit} requests left this month${input.conversationId ? ` · <a href="/app">New conversation</a>` : ""}.</p>
+<h1>Shop with AI</h1>
+<p class="sub">Tell it what you need, or ask about your inventory. ${left} of ${input.usage.limit} requests left this month${input.conversationId ? ` · <a href="/app/assistant">New conversation</a>` : ""}.</p>
 ${input.ready ? "" : `<p class="card">The assistant is not switched on yet: the server has no AI key configured.</p>`}
 <div class="chat" id="chat">${input.messages.map((m) => `<div class="msg ${esc(m.role)}">${m.html}</div>`).join("")}</div>
 ${input.messages.length ? "" : `<div class="chips" id="chips">${examples.map((e) => `<button type="button">${esc(e)}</button>`).join("")}</div>`}
@@ -200,7 +203,7 @@ async function send(text) {
   const waiting = add("assistant", '<span class="muted">Checking your stock and searching suppliers. This can take a minute…</span>');
   try {
     const data = await post("/api/chat", { conversationId, message: text });
-    if (!conversationId) history.replaceState(null, "", "/app?c=" + data.conversationId);
+    if (!conversationId) history.replaceState(null, "", "/app/assistant?c=" + data.conversationId);
     conversationId = data.conversationId; waiting.innerHTML = data.html;
   } catch (e) { waiting.remove(); mine.remove(); field.value = text; error.textContent = e.message; }
   button.disabled = false;
@@ -226,7 +229,7 @@ export function stockPage(input: { user: { email: string }; locations: Location[
     user: input.user,
     active: "stock",
     body: `
-<h1>Stock</h1>
+<h1>Inventory</h1>
 <p class="sub">${locations.length} locations, ${skus.length} items${input.source === "demo" ? ` · showing demo data, <a href="/app/settings">connect your own</a>` : ""}.</p>
 <div class="tiles">
   <div class="card tile good"><b>${money(plan.savedByTransfers)}</b><span>saved by moving stock instead of buying</span></div>
@@ -261,8 +264,8 @@ export function ordersPage(input: { user: { email: string }; orders: Parameters<
     title: "Orders",
     user: input.user,
     active: "orders",
-    body: `<h1>Orders</h1><p class="sub">Drafts the assistant prepared. Nothing is bought until you approve it.</p>
-${input.orders.length ? input.orders.map(orderCard).join("") : `<p class="card muted">No orders yet. Ask the <a href="/app">assistant</a> for something you need.</p>`}`,
+    body: `<h1>Orders</h1><p class="sub">Drafts from your savings report and the assistant. Nothing is bought until you approve it.</p>
+${input.orders.length ? input.orders.map(orderCard).join("") : `<p class="card muted">No orders yet. Create one from your <a href="/app">savings report</a> or ask the <a href="/app/assistant">assistant</a>.</p>`}`,
     script: ORDER_SCRIPT,
   });
 }
@@ -310,8 +313,8 @@ export function billingPage(input: { user: { email: string }; usage: { plan: Pla
     active: "billing",
     body: `
 <h1>Billing</h1><p class="sub">You are on the ${PLANS[usage.plan].name} plan.</p>
-<div class="card"><h2>This month</h2><p><b>${usage.used}</b> of ${usage.limit} assistant requests used.</p>
-<p class="muted">Pro includes ${PLANS.pro.requests} requests a month and live stock from Shopify and Square.</p>
+<div class="card"><h2>This month</h2><p><b>${usage.used}</b> of ${usage.limit} AI requests used.</p>
+<p class="muted">Each price check of 5 products and each assistant message is one request. Pro includes ${PLANS.pro.requests} requests a month and live stock from Shopify and Square.</p>
 ${action}<p class="error" id="error" role="alert"></p></div>`,
     script: `
 async function go(url, body) { try { const data = await post(url, body); location.href = data.url; } catch (e) { document.getElementById("error").textContent = e.message; } }

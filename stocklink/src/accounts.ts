@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { PLANS, planFor, type PlanName } from "./auth.js";
 import { CsvConnector } from "./connectors/csv.js";
@@ -5,7 +7,10 @@ import { ShopifyConnector } from "./connectors/shopify.js";
 import { SquareConnector } from "./connectors/square.js";
 import { pool } from "./db.js";
 import { DEMO_CSV } from "./sources.js";
+import { parsePurchases, type PriceFinding, type Purchase } from "./savings.js";
 import type { StockConnector } from "./types.js";
+
+const DEMO_PURCHASES = fileURLToPath(new URL("../data/demo-purchases.csv", import.meta.url));
 
 export type SourceName = "demo" | "csv" | "shopify" | "square";
 /** Live store connections are the paid feature; demo data and spreadsheets are free. */
@@ -59,12 +64,84 @@ export async function connectorsFor(userId: string, plan: PlanName): Promise<Sto
   return demo();
 }
 
-/** Assistant requests used and allowed in the current calendar month. */
+/** AI requests (assistant messages and price checks) used and allowed in the current calendar month. */
 export async function usageFor(userId: string) {
   const plan = await planFor(userId);
+  const { rows } = await pool.query(`select count(*)::int as used from usage_events where user_id = $1 and created_at >= date_trunc('month', now())`, [userId]);
+  return { plan, used: rows[0].used as number, limit: PLANS[plan].requests };
+}
+
+export async function recordUsage(userId: string, kind: "chat" | "price_check") {
+  await pool.query(`insert into usage_events (user_id, kind) values ($1, $2)`, [userId, kind]);
+}
+
+/** The account's order history. Until one is imported, a sample history is shown so the report isn't empty. */
+export async function getPurchases(userId: string): Promise<{ purchases: Purchase[]; sample: boolean }> {
   const { rows } = await pool.query(
-    `select count(*)::int as used from messages where user_id = $1 and role = 'user' and created_at >= date_trunc('month', now())`,
+    `select to_char(date, 'YYYY-MM-DD') as date, vendor, sku, product, manufacturer, quantity, unit_price, location from purchases where user_id = $1 order by date`,
     [userId],
   );
-  return { plan, used: rows[0].used as number, limit: PLANS[plan].requests };
+  if (!rows.length) return { purchases: parsePurchases(await readFile(DEMO_PURCHASES, "utf8")), sample: true };
+  return {
+    sample: false,
+    purchases: rows.map((r) => ({
+      date: r.date,
+      vendor: r.vendor,
+      sku: r.sku,
+      product: r.product,
+      manufacturer: r.manufacturer ?? undefined,
+      quantity: Number(r.quantity),
+      unitPrice: Number(r.unit_price),
+      location: r.location ?? undefined,
+    })),
+  };
+}
+
+/** Replaces the account's order history. Earlier price findings are cleared: they belonged to the old list. */
+export async function replacePurchases(userId: string, purchases: Purchase[]) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(`delete from purchases where user_id = $1`, [userId]);
+    await client.query(`delete from price_findings where user_id = $1`, [userId]);
+    for (const p of purchases) {
+      await client.query(
+        `insert into purchases (user_id, date, vendor, sku, product, manufacturer, quantity, unit_price, location) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [userId, p.date, p.vendor, p.sku, p.product, p.manufacturer ?? null, p.quantity, p.unitPrice, p.location ?? null],
+      );
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getFindings(userId: string): Promise<Map<string, PriceFinding>> {
+  const { rows } = await pool.query(`select product_key, finding from price_findings where user_id = $1`, [userId]);
+  return new Map(rows.map((r) => [r.product_key as string, r.finding as PriceFinding]));
+}
+
+export async function saveFindings(userId: string, findings: Map<string, PriceFinding>) {
+  for (const [key, finding] of findings) {
+    await pool.query(
+      `insert into price_findings (user_id, product_key, finding) values ($1, $2, $3)
+       on conflict (user_id, product_key) do update set finding = excluded.finding, checked_at = now()`,
+      [userId, key, JSON.stringify(finding)],
+    );
+  }
+}
+
+export async function getBudget(userId: string): Promise<number | null> {
+  const { rows } = await pool.query(`select monthly_budget from account_settings where user_id = $1`, [userId]);
+  return rows[0]?.monthly_budget != null ? Number(rows[0].monthly_budget) : null;
+}
+
+export async function setBudget(userId: string, budget: number | null) {
+  await pool.query(
+    `insert into account_settings (user_id, monthly_budget) values ($1, $2) on conflict (user_id) do update set monthly_budget = excluded.monthly_budget`,
+    [userId, budget],
+  );
 }

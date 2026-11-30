@@ -9,6 +9,7 @@ import { applyPolicy, planReplenishment } from "../src/engine.js";
 import { createServer } from "../src/server.js";
 import type { Plan, StockLevel } from "../src/types.js";
 import { renderReply } from "../src/render.js";
+import { buildReport, parsePurchases, productKey } from "../src/savings.js";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
 const level = (locationId: string, onHand: number, extra: Partial<StockLevel> = {}): StockLevel => ({
@@ -184,4 +185,39 @@ test("assistant replies render as safe HTML, with a list directly under a headin
   expect(html).toBe(
     '<p><b>Required</b></p><ul><li>Signs &lt;b&gt;</li><li><a href="https://example.com/t" target="_blank" rel="noopener noreferrer">Tags</a></li></ul><p>See [bad](javascript:alert(1))</p>',
   );
+});
+
+test("savings report: yearly saving uses the latest price paid and ignores offers that aren't cheaper", () => {
+  const purchases = parsePurchases(
+    [
+      "date,vendor,sku,product,quantity,unit_price,location",
+      "2026-06-03,Acme,G1,Gloves,10,$10.00,North",
+      "2026-11-01,Acme,G1,Gloves,10,12.00,South",
+      "2026-11-01,Acme,M1,Masks,5,8.00,North",
+    ].join("\n"),
+  );
+  const findings = new Map([
+    [productKey({ vendor: "Acme", sku: "G1", product: "Gloves" }), { sameProduct: { vendor: "Other", price: 9 }, substitute: { name: "Generic", vendor: "Other", price: 6, why: "same spec" } }],
+    [productKey({ vendor: "Acme", sku: "M1", product: "Masks" }), { sameProduct: { vendor: "Other", price: 9.5 } }],
+  ]);
+  // 180 days of history, so quantities are scaled by 365/180.
+  const report = buildReport(purchases, findings, new Date("2026-11-30T00:00:00Z"));
+  const scale = 365 / 180;
+  const gloves = report.lines.find((l) => l.sku === "G1")!;
+  expect(gloves.paid).toBe(12);
+  expect(gloves.priceChange).toBeCloseTo(0.2);
+  expect(gloves.saving).toBeCloseTo(3 * 20 * scale, 1);
+  expect(gloves.substituteSaving).toBeCloseTo(6 * 20 * scale, 1);
+  expect(report.lines.find((l) => l.sku === "M1")!.saving).toBe(0); // the offer found costs more
+  expect(report.saving).toBeCloseTo(gloves.saving);
+  expect(report.maxSaving).toBeCloseTo(gloves.substituteSaving);
+  expect(report.byLocation).toEqual([
+    { name: "North", spend: 140 },
+    { name: "South", spend: 120 },
+  ]);
+});
+
+test("order history import names the missing column or the bad row", () => {
+  expect(() => parsePurchases("date,vendor,product,quantity\n2026-01-01,A,B,1")).toThrow(/unit_price/);
+  expect(() => parsePurchases("date,vendor,product,quantity,unit_price\nnot-a-date,A,B,1,2")).toThrow(/Row 2/);
 });

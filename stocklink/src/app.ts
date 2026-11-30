@@ -1,21 +1,40 @@
 import { Hono } from "hono";
-import { connectorsFor, getSettings, PRO_SOURCES, saveSettings, usageFor, type SourceName } from "./accounts.js";
+import {
+  connectorsFor,
+  getBudget,
+  getFindings,
+  getPurchases,
+  getSettings,
+  PRO_SOURCES,
+  recordUsage,
+  replacePurchases,
+  saveFindings,
+  saveSettings,
+  setBudget,
+  usageFor,
+  type SourceName,
+} from "./accounts.js";
 import { runAssistant, type AssistantResult, type Order } from "./assistant.js";
 import { auth, baseURL, billingEnabled, planFor } from "./auth.js";
 import { CsvConnector } from "./connectors/csv.js";
 import { pool } from "./db.js";
+import { checkPrices } from "./pricecheck.js";
+import { buildReport, parsePurchases, type PriceFinding, type ProductLine } from "./savings.js";
 import { snapshot } from "./sources.js";
 import type { StockConnector } from "./types.js";
 import { assistantPage, authPage, billingPage, landingPage, orderCard, ordersPage, renderReply, settingsPage, stockPage } from "./views.js";
+import { savingsPage, spendPage } from "./views-savings.js";
 
 type User = { id: string; email: string };
+type PriceCheck = (lines: ProductLine[]) => Promise<Map<string, PriceFinding>>;
 type Assistant = (input: { history: { role: "user" | "assistant"; content: string }[]; connectors: StockConnector[] }) => Promise<AssistantResult>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `assistant` is injectable so tests can run without calling the model. */
-export function createApp(deps: { assistant?: Assistant; assistantReady?: boolean } = {}) {
+export function createApp(deps: { assistant?: Assistant; priceCheck?: PriceCheck; assistantReady?: boolean } = {}) {
   const assistant = deps.assistant ?? runAssistant;
+  const priceCheck = deps.priceCheck ?? ((lines: ProductLine[]) => checkPrices(lines));
   const assistantReady = deps.assistantReady ?? Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
   const app = new Hono<{ Variables: { user: User } }>();
 
@@ -57,7 +76,93 @@ export function createApp(deps: { assistant?: Assistant; assistantReady?: boolea
     await next();
   });
 
+  const reportFor = async (userId: string) => {
+    const [{ purchases, sample }, findings] = await Promise.all([getPurchases(userId), getFindings(userId)]);
+    return { report: buildReport(purchases, findings), sample };
+  };
+
   app.get("/app", async (c) => {
+    const user = c.get("user");
+    const [{ report, sample }, usage] = await Promise.all([reportFor(user.id), usageFor(user.id)]);
+    const notice = c.req.query("imported") === "1" ? "Order history imported. Run a price check to see your savings." : undefined;
+    return c.html(savingsPage({ user, report, sample, usage, ready: assistantReady, notice }));
+  });
+
+  app.post("/app/purchases", async (c) => {
+    const user = c.get("user");
+    const form = await c.req.parseBody();
+    const csv = typeof form.csv === "string" ? form.csv.slice(0, 2_000_000) : "";
+    try {
+      const purchases = parsePurchases(csv);
+      if (!purchases.length) throw new Error("The order history has no rows.");
+      await replacePurchases(user.id, purchases);
+    } catch (error) {
+      const [{ report, sample }, usage] = await Promise.all([reportFor(user.id), usageFor(user.id)]);
+      return c.html(savingsPage({ user, report, sample, usage, ready: assistantReady, error: (error as Error).message, csv }), 400);
+    }
+    return c.redirect("/app?imported=1");
+  });
+
+  // Checks the next five unchecked products, biggest yearly spend first. One request from the allowance.
+  app.post("/api/price-check", async (c) => {
+    const user = c.get("user");
+    if (!assistantReady) return c.json({ message: "The AI is not switched on yet." }, 503);
+    const usage = await usageFor(user.id);
+    if (usage.used >= usage.limit) {
+      return c.json({ message: `You have used all ${usage.limit} AI requests this month.${usage.plan === "free" ? " Upgrade on the Billing page for more." : ""}` }, 402);
+    }
+    const { report } = await reportFor(user.id);
+    const batch = report.lines.filter((l) => !l.checked).slice(0, 5);
+    if (!batch.length) return c.json({ message: "Every product has already been checked." }, 400);
+    let findings: Map<string, PriceFinding>;
+    try {
+      findings = await priceCheck(batch);
+    } catch (error) {
+      console.error("Price check failed", error);
+      return c.json({ message: "The price check hit a problem. Nothing was used from your allowance; try again." }, 502);
+    }
+    await saveFindings(user.id, findings);
+    await recordUsage(user.id, "price_check");
+    return c.json({ checked: batch.length });
+  });
+
+  // Turns every saving found into one draft order, at the most recent order quantity.
+  app.post("/api/savings/order", async (c) => {
+    const user = c.get("user");
+    const { report } = await reportFor(user.id);
+    const lines: Order["lines"] = report.lines
+      .filter((l) => l.saving > 0 && l.finding?.sameProduct)
+      .map((l) => ({
+        item: l.product,
+        quantity: l.lastQuantity,
+        kind: "requested" as const,
+        required: true,
+        source: "purchase" as const,
+        supplier: l.finding!.sameProduct!.vendor,
+        unitPrice: l.finding!.sameProduct!.price,
+        url: l.finding!.sameProduct!.url,
+        note: `You last paid $${l.paid.toFixed(2)} at ${l.vendor}. Same quantity as your last order.`,
+      }));
+    if (!lines.length) return c.json({ message: "There are no savings to order yet. Run a price check first." }, 400);
+    await pool.query(`insert into orders (user_id, title, lines) values ($1, $2, $3)`, [user.id, `Reorder at lower prices (${lines.length} products)`, JSON.stringify(lines)]);
+    return c.json({ created: lines.length });
+  });
+
+  app.get("/app/spend", async (c) => {
+    const user = c.get("user");
+    const [{ report, sample }, budget] = await Promise.all([reportFor(user.id), getBudget(user.id)]);
+    const thisMonth = report.byMonth.find((m) => m.month === new Date().toISOString().slice(0, 7))?.spend ?? 0;
+    return c.html(spendPage({ user, report, sample, budget, thisMonth, saved: c.req.query("saved") === "1" }));
+  });
+
+  app.post("/app/spend/budget", async (c) => {
+    const form = await c.req.parseBody();
+    const value = Number(form.budget);
+    await setBudget(c.get("user").id, Number.isFinite(value) && value > 0 ? Math.round(value) : null);
+    return c.redirect("/app/spend?saved=1");
+  });
+
+  app.get("/app/assistant", async (c) => {
     const user = c.get("user");
     const id = c.req.query("c");
     let messages: { role: string; html: string }[] = [];
@@ -117,6 +222,7 @@ export function createApp(deps: { assistant?: Assistant; assistantReady?: boolea
       message,
       result.text,
     ]);
+    await recordUsage(user.id, "chat");
     let card = "";
     if (result.order) {
       const saved = await pool.query(`insert into orders (user_id, conversation_id, title, lines) values ($1, $2, $3, $4) returning id, title, status, lines`, [

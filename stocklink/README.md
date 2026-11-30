@@ -1,10 +1,14 @@
 # StockLink
 
-A purchasing and inventory assistant for businesses with several locations (dental and medical groups, Shopify shops, Square sellers).
+AI that lowers a dental practice's supply costs.
 
-- **Shopping:** say what you need ("15 fire extinguishers"). The assistant checks your own stock first, adds the things nobody thinks of (fittings, compliance items, servicing), finds suppliers and prices on the web, and saves a draft order. A person approves it; nothing is bought automatically.
-- **Inventory:** ask what is running low or about to expire. It reads live counts and applies one rule: move stock between locations before buying more.
-- **MCP:** the stock tools are an MCP server, so other AI agents can use them too.
+- **Savings report:** import your order history and the AI checks each product against publicly listed prices at other suppliers. You see what you pay, the best price found (with a link), the yearly saving, and a cheaper substitute where one is safe to suggest.
+- **One order:** turn the savings into a single draft order across suppliers, or ask the assistant for anything else ("15 fire extinguishers"). A person approves every order; nothing is bought automatically.
+- **Spend:** yearly spend by supplier, location, month and product, against a monthly budget.
+- **Inventory:** with several locations, it moves spare stock between clinics before buying more.
+- **MCP:** the inventory tools are an MCP server, so other AI agents can use them too.
+
+StockLink compares public prices. It is not a supplier and does not negotiate contract pricing.
 
 ## Run it locally
 
@@ -49,12 +53,12 @@ Billing is off until all three Stripe settings are present.
 2. Add a webhook endpoint at `<public URL>/api/auth/stripe/webhook` for the `checkout.session.completed` and `customer.subscription.*` events; put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 3. Set `STRIPE_SECRET_KEY`.
 
-| Plan | Assistant requests a month | Stock sources |
+| Plan | AI requests a month | Inventory sources |
 | --- | --- | --- |
 | Free | 10 (`FREE_REQUESTS`) | Demo data, spreadsheet |
 | Pro, $99 (`PRO_PRICE_USD`) | 200 (`PRO_REQUESTS`) | Plus Shopify and Square |
 
-A request that fails is not counted. Each request costs model tokens and web searches, so measure the real cost per request before fixing these numbers.
+One request is one assistant message or one price check of five products. A request that fails is not counted. Each request costs model tokens and web searches, so measure the real cost per request before fixing these numbers.
 
 ## How it is built
 
@@ -65,10 +69,12 @@ A request that fails is not counted. Each request costs model tokens and web sea
 | `src/auth.ts` | Better Auth (email and password) and its Stripe plugin; plans |
 | `src/accounts.ts` | Per-account stock source, encrypted store tokens, monthly usage |
 | `src/assistant.ts` | The assistant: Claude with the stock tools, web search and `propose_order` |
+| `src/savings.ts` | Order history import and the savings report maths |
+| `src/pricecheck.ts` | The AI price check: Claude with web search, five products per call |
 | `src/engine.ts` | The transfer-before-buy plan |
 | `src/connectors/` | Shopify, Square and spreadsheet stock sources |
 | `src/server.ts` | The MCP server (also runs standalone: `npm run mcp`) |
-| `src/views.ts` | Server-rendered pages |
+| `src/views.ts`, `src/views-savings.ts` | Server-rendered pages |
 
 The assistant uses the Anthropic SDK's tool runner with `claude-opus-5-5` (override with `ASSISTANT_MODEL`). It reaches stock through the MCP server in-process.
 
@@ -88,11 +94,19 @@ The assistant uses the Anthropic SDK's tool runner with `claude-opus-5-5` (overr
 
 `STOCK_SOURCES` is a comma-separated list of `demo`, `csv` (`STOCK_CSV_PATH`), `shopify` (`SHOPIFY_SHOP`, `SHOPIFY_ACCESS_TOKEN`) and `square` (`SQUARE_ACCESS_TOKEN`). Tools: `list_locations`, `get_stock`, `plan_replenishment`, `record_transfer`.
 
-### Spreadsheet format
+### Order history format
+
+`date, vendor, product, quantity, unit_price` are required; `sku, manufacturer, location` are optional. See `data/demo-purchases.csv`, which is also the sample shown to new accounts.
+
+### Inventory spreadsheet format
 
 `location, sku, name, on_hand, par_level, target_level, daily_usage, expires_at, unit_cost` (the first four are required). See `data/demo-dental.csv`.
 
 ## Not built yet
+
+- **Supplier account sync.** Order history comes from a pasted CSV, not from connecting supplier logins or reading invoices.
+- **Negotiated or logged-in prices.** Only publicly listed prices are compared, and many dental distributors hide theirs behind a login.
+- **Repeatable price checks.** Two runs on the same product can find different offers; each result links to the page it came from so it can be confirmed.
 
 - **Automatic checkout.** Approving an order marks it approved and gives supplier links; a person places it.
 - **Email.** No email verification or password reset, because no mail provider is connected.
