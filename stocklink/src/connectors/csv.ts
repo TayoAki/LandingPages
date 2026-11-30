@@ -9,16 +9,17 @@ import type { Location, StockConnector, StockLevel } from "../types.js";
  * (the first four are required).
  */
 export class CsvConnector implements StockConnector {
+  /** Takes either a file to read or the CSV text itself (an uploaded sheet). */
   constructor(
-    private readonly path: string,
+    private readonly input: { path: string } | { text: string },
     readonly source = "csv",
   ) {}
 
   private async rows(): Promise<Record<string, string>[]> {
-    const lines = parseCsv(await readFile(this.path, "utf8"));
+    const lines = parseCsv("text" in this.input ? this.input.text : await readFile(this.input.path, "utf8"));
     const header = lines[0]?.map((h) => h.trim().toLowerCase()) ?? [];
     for (const required of ["location", "sku", "name", "on_hand"]) {
-      if (!header.includes(required)) throw new Error(`${this.path} is missing the "${required}" column.`);
+      if (!header.includes(required)) throw new Error(`The stock sheet is missing the "${required}" column.`);
     }
     return lines.slice(1).map((cells) => Object.fromEntries(header.map((h, i) => [h, (cells[i] ?? "").trim()])));
   }

@@ -1,26 +1,78 @@
 # StockLink
 
-Move stock between your locations before you buy more.
+A purchasing and inventory assistant for businesses with several locations (dental and medical groups, Shopify shops, Square sellers).
 
-StockLink reads current stock from every location of a multi-site business (dental and medical groups, Shopify shops, Square sellers), works out which shortages another location can cover, and lists only the remainder as purchases. It is exposed as an MCP server, so any AI agent can ask for stock and a plan, and it ships with a small dashboard that uses the same MCP tools.
+- **Shopping:** say what you need ("15 fire extinguishers"). The assistant checks your own stock first, adds the things nobody thinks of (fittings, compliance items, servicing), finds suppliers and prices on the web, and saves a draft order. A person approves it; nothing is bought automatically.
+- **Inventory:** ask what is running low or about to expire. It reads live counts and applies one rule: move stock between locations before buying more.
+- **MCP:** the stock tools are an MCP server, so other AI agents can use them too.
 
-## Run it
+## Run it locally
+
+You need Node 22+ and a Postgres database.
 
 ```bash
 npm install
 ```
 
 ```bash
-npm run web
+cp .env.example .env
 ```
 
-Open http://localhost:3210. With no configuration it shows a bundled demo: a three-clinic dental group.
+Fill in `DATABASE_URL`, `BETTER_AUTH_SECRET` and `ANTHROPIC_API_KEY`, then:
 
 ```bash
-npm test
+node --env-file=.env --import tsx src/main.ts
 ```
 
-## Use it from an AI agent (MCP)
+Open http://localhost:3210 and create an account. New accounts start on demo data (three dental clinics). Tables are created on startup.
+
+```bash
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/stocklink_test npm test
+```
+
+The app tests wipe that database, so point it at a throwaway one. Without `TEST_DATABASE_URL` only the engine, connector and MCP tests run.
+
+## Deploy on Railway
+
+1. New project from this repo, with the service's root directory set to `stocklink`.
+2. Add a Postgres database and reference its `DATABASE_URL` in the service.
+3. Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `ANTHROPIC_API_KEY`.
+4. Generate a public domain. The app reads it from `RAILWAY_PUBLIC_DOMAIN`; set `BETTER_AUTH_URL` instead if you use a custom domain.
+
+`railway.json` sets the start command and the `/health` check.
+
+## Billing
+
+Billing is off until all three Stripe settings are present.
+
+1. In Stripe, create a product with a monthly recurring price and put its id in `STRIPE_PRO_PRICE_ID`.
+2. Add a webhook endpoint at `<public URL>/api/auth/stripe/webhook` for the `checkout.session.completed` and `customer.subscription.*` events; put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+3. Set `STRIPE_SECRET_KEY`.
+
+| Plan | Assistant requests a month | Stock sources |
+| --- | --- | --- |
+| Free | 10 (`FREE_REQUESTS`) | Demo data, spreadsheet |
+| Pro, $99 (`PRO_PRICE_USD`) | 200 (`PRO_REQUESTS`) | Plus Shopify and Square |
+
+A request that fails is not counted. Each request costs model tokens and web searches, so measure the real cost per request before fixing these numbers.
+
+## How it is built
+
+| File | Role |
+| --- | --- |
+| `src/main.ts` | Entry point: migrations, then the web server |
+| `src/app.ts` | Routes and access rules |
+| `src/auth.ts` | Better Auth (email and password) and its Stripe plugin; plans |
+| `src/accounts.ts` | Per-account stock source, encrypted store tokens, monthly usage |
+| `src/assistant.ts` | The assistant: Claude with the stock tools, web search and `propose_order` |
+| `src/engine.ts` | The transfer-before-buy plan |
+| `src/connectors/` | Shopify, Square and spreadsheet stock sources |
+| `src/server.ts` | The MCP server (also runs standalone: `npm run mcp`) |
+| `src/views.ts` | Server-rendered pages |
+
+The assistant uses the Anthropic SDK's tool runner with `claude-opus-5-5` (override with `ASSISTANT_MODEL`). It reaches stock through the MCP server in-process.
+
+### Standalone MCP server
 
 ```json
 {
@@ -34,48 +86,17 @@ npm test
 }
 ```
 
-| Tool | What it does |
-| --- | --- |
-| `list_locations` | Every location across all connected systems |
-| `get_stock` | Stock on hand per item per location; filter by location, SKU or low stock |
-| `plan_replenishment` | The transfer-before-buy plan: moves first, then purchases |
-| `record_transfer` | Writes an approved move back to Shopify or Square |
+`STOCK_SOURCES` is a comma-separated list of `demo`, `csv` (`STOCK_CSV_PATH`), `shopify` (`SHOPIFY_SHOP`, `SHOPIFY_ACCESS_TOKEN`) and `square` (`SQUARE_ACCESS_TOKEN`). Tools: `list_locations`, `get_stock`, `plan_replenishment`, `record_transfer`.
 
-## Stock sources
+### Spreadsheet format
 
-Set `STOCK_SOURCES` to a comma-separated list. Sources can be combined; items are matched across locations by SKU.
-
-| Source | Settings | Writes transfers back |
-| --- | --- | --- |
-| `demo` | none | no |
-| `csv` | `STOCK_CSV_PATH` | no |
-| `shopify` | `SHOPIFY_SHOP` (e.g. `my-shop.myshopify.com`), `SHOPIFY_ACCESS_TOKEN` | yes |
-| `square` | `SQUARE_ACCESS_TOKEN`, optional `SQUARE_SANDBOX=true` | yes |
-
-The CSV columns are `location, sku, name, on_hand, par_level, target_level, daily_usage, expires_at, unit_cost` (the first four are required). See `data/demo-dental.csv`.
-
-Shopify and Square do not store reorder points, usage or expiry dates. Supply them in a JSON file and point `STOCK_POLICY_PATH` at it:
-
-```json
-{
-  "defaultParLevel": 5,
-  "items": {
-    "TEE-M": { "parLevel": 10, "targetLevel": 30, "dailyUsage": 2 },
-    "TEE-M@shopify:gid://shopify/Location/1": { "parLevel": 20 }
-  }
-}
-```
-
-## How the plan is made
-
-1. A location needs an item when it is at or below its reorder point (`par_level`); it is refilled to `target_level` (twice the reorder point if not set).
-2. Another location can give stock it will not use before it expires, down to its own reorder point, and any stock above its own target level.
-3. Expiring stock is only sent to a location that can use it in time.
-4. Whatever transfers do not cover is listed as a purchase.
+`location, sku, name, on_hand, par_level, target_level, daily_usage, expires_at, unit_cost` (the first four are required). See `data/demo-dental.csv`.
 
 ## Not built yet
 
-- The Shopify and Square connectors are tested against mocked API responses, not live accounts.
-- No sign-in, accounts or billing: this is the engine and a single-tenant dashboard.
-- No approval workflow in the dashboard; `record_transfer` is only reachable through MCP.
-- Transfers between two different systems (for example Shopify to Square) are recommended but cannot be recorded automatically.
+- **Automatic checkout.** Approving an order marks it approved and gives supplier links; a person places it.
+- **Email.** No email verification or password reset, because no mail provider is connected.
+- **Teams.** One sign-in per account.
+- **Live Shopify and Square.** The connectors are tested against mocked API responses, not real stores. Shopify and Square have no reorder points, so the transfer plan needs those from a spreadsheet for now.
+- **Stripe end to end.** Subscription tables, plan lookup and webhook signature checking are tested; a real checkout has not been run.
+- **A hosted MCP endpoint per account.** The MCP server runs standalone or in-process only.

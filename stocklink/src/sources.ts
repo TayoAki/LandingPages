@@ -6,7 +6,7 @@ import { SquareConnector } from "./connectors/square.js";
 import { applyPolicy, planReplenishment } from "./engine.js";
 import type { Location, Policy, StockConnector, StockLevel } from "./types.js";
 
-const DEMO_CSV = fileURLToPath(new URL("../data/demo-dental.csv", import.meta.url));
+export const DEMO_CSV = fileURLToPath(new URL("../data/demo-dental.csv", import.meta.url));
 
 function required(name: string) {
   const value = process.env[name];
@@ -23,9 +23,9 @@ export function connectorsFromEnv(): StockConnector[] {
   return names.map((name) => {
     switch (name) {
       case "demo":
-        return new CsvConnector(DEMO_CSV, "demo");
+        return new CsvConnector({ path: DEMO_CSV }, "demo");
       case "csv":
-        return new CsvConnector(required("STOCK_CSV_PATH"));
+        return new CsvConnector({ path: required("STOCK_CSV_PATH") });
       case "shopify":
         return new ShopifyConnector({
           shop: required("SHOPIFY_SHOP"),
@@ -45,8 +45,8 @@ export function connectorsFromEnv(): StockConnector[] {
 }
 
 /** Everything the tools and the dashboard need, read fresh from every source. */
-export async function snapshot(connectors: StockConnector[]) {
-  const policy: Policy = process.env.STOCK_POLICY_PATH ? JSON.parse(await readFile(process.env.STOCK_POLICY_PATH, "utf8")) : {};
+export async function snapshot(connectors: StockConnector[], policy?: Policy) {
+  policy ??= process.env.STOCK_POLICY_PATH ? JSON.parse(await readFile(process.env.STOCK_POLICY_PATH, "utf8")) : {};
   const locations: Location[] = (await Promise.all(connectors.map((c) => c.listLocations()))).flat();
   const stock: StockLevel[] = applyPolicy((await Promise.all(connectors.map((c) => c.getStock()))).flat(), policy);
   return { locations, stock, plan: planReplenishment(stock) };

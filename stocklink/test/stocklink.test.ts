@@ -8,6 +8,7 @@ import { SquareConnector } from "../src/connectors/square.js";
 import { applyPolicy, planReplenishment } from "../src/engine.js";
 import { createServer } from "../src/server.js";
 import type { Plan, StockLevel } from "../src/types.js";
+import { renderReply } from "../src/render.js";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
 const level = (locationId: string, onHand: number, extra: Partial<StockLevel> = {}): StockLevel => ({
@@ -152,7 +153,7 @@ test("Square connector joins counts to catalog names and uses the alert threshol
 });
 
 test("MCP server serves the demo dental group end to end", async () => {
-  const demo = new CsvConnector(fileURLToPath(new URL("../data/demo-dental.csv", import.meta.url)), "demo");
+  const demo = new CsvConnector({ path: fileURLToPath(new URL("../data/demo-dental.csv", import.meta.url)) }, "demo");
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await createServer([demo]).connect(b);
@@ -176,4 +177,11 @@ test("MCP server serves the demo dental group end to end", async () => {
     arguments: { sku: "GLV-NIT-M", fromLocationId: "demo:riverside-dental", toLocationId: "demo:downtown-dental", quantity: 20 },
   });
   expect(refused.isError).toBe(true);
+});
+
+test("assistant replies render as safe HTML, with a list directly under a heading line", () => {
+  const html = renderReply("**Required**\n- Signs <b>\n- [Tags](https://example.com/t)\n\nSee [bad](javascript:alert(1))");
+  expect(html).toBe(
+    '<p><b>Required</b></p><ul><li>Signs &lt;b&gt;</li><li><a href="https://example.com/t" target="_blank" rel="noopener noreferrer">Tags</a></li></ul><p>See [bad](javascript:alert(1))</p>',
+  );
 });

@@ -3,17 +3,17 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { connectorsFromEnv, snapshot } from "./sources.js";
-import type { StockConnector } from "./types.js";
+import type { Policy, StockConnector } from "./types.js";
 
 const json = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] });
 
-export function createServer(connectors: StockConnector[]) {
+export function createServer(connectors: StockConnector[], policy?: Policy) {
   const server = new McpServer({ name: "stocklink", version: "0.1.0" });
 
   server.registerTool(
     "list_locations",
     { description: "List every location (clinic, shop, warehouse) across all connected stock systems." },
-    async () => json((await snapshot(connectors)).locations),
+    async () => json((await snapshot(connectors, policy)).locations),
   );
 
   server.registerTool(
@@ -27,7 +27,7 @@ export function createServer(connectors: StockConnector[]) {
       },
     },
     async ({ locationId, sku, lowOnly }) => {
-      const { stock } = await snapshot(connectors);
+      const { stock } = await snapshot(connectors, policy);
       return json(
         stock.filter(
           (l) =>
@@ -45,7 +45,7 @@ export function createServer(connectors: StockConnector[]) {
       description:
         "Transfer-before-buy plan: for every item a location is short of, which other location can send it (surplus or stock about to expire unused), and what still has to be purchased. Read-only.",
     },
-    async () => json((await snapshot(connectors)).plan),
+    async () => json((await snapshot(connectors, policy)).plan),
   );
 
   server.registerTool(
@@ -61,7 +61,7 @@ export function createServer(connectors: StockConnector[]) {
       },
     },
     async ({ sku, fromLocationId, toLocationId, quantity }) => {
-      const { locations, stock } = await snapshot(connectors);
+      const { locations, stock } = await snapshot(connectors, policy);
       const from = stock.find((l) => l.sku === sku && l.locationId === fromLocationId);
       const to = locations.find((l) => l.id === toLocationId);
       const fail = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
