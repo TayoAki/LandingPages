@@ -1,0 +1,22 @@
+location,sku,name,on_hand,par_level,target_level,daily_usage,expires_at,unit_cost
+Downtown Dental,GLV-NIT-M,Nitrile gloves M (box of 100),4,10,24,2,,9.50
+Riverside Dental,GLV-NIT-M,Nitrile gloves M (box of 100),52,10,24,1.5,,9.50
+Northgate Dental,GLV-NIT-M,Nitrile gloves M (box of 100),18,8,20,1,,9.50
+Downtown Dental,ANE-LIDO-50,Lidocaine 2% carpules (box of 50),14,4,10,0.2,2027-01-20,38.00
+Riverside Dental,ANE-LIDO-50,Lidocaine 2% carpules (box of 50),2,4,10,0.4,2027-09-30,38.00
+Northgate Dental,ANE-LIDO-50,Lidocaine 2% carpules (box of 50),6,3,8,0.2,2027-08-15,38.00
+Downtown Dental,CMP-A2-4G,Composite A2 syringe 4g,3,6,14,0.5,2027-11-01,42.00
+Riverside Dental,CMP-A2-4G,Composite A2 syringe 4g,8,6,14,0.4,2027-10-12,42.00
+Northgate Dental,CMP-A2-4G,Composite A2 syringe 4g,5,4,10,0.3,2027-12-05,42.00
+Downtown Dental,MSK-L3-50,Level 3 masks (box of 50),30,8,18,1,,12.00
+Riverside Dental,MSK-L3-50,Level 3 masks (box of 50),9,8,18,1,,12.00
+Northgate Dental,MSK-L3-50,Level 3 masks (box of 50),5,6,14,0.8,,12.00
+Downtown Dental,IMP-VPS-LB,VPS impression material light body,7,3,8,0.2,2027-06-30,55.00
+Riverside Dental,IMP-VPS-LB,VPS impression material light body,6,3,8,0.2,2027-07-15,55.00
+Northgate Dental,IMP-VPS-LB,VPS impression material light body,1,2,6,0.15,2027-05-20,55.00
+Downtown Dental,BIB-2PLY-500,"Patient bibs, 2-ply (case of 500)",2,2,5,0.1,,31.00
+Riverside Dental,BIB-2PLY-500,"Patient bibs, 2-ply (case of 500)",3,2,5,0.1,,31.00
+Northgate Dental,BIB-2PLY-500,"Patient bibs, 2-ply (case of 500)",9,2,5,0.08,,31.00
+Downtown Dental,STR-POUCH-200,Sterilisation pouches (box of 200),12,5,12,0.4,,18.00
+Riverside Dental,STR-POUCH-200,Sterilisation pouches (box of 200),4,5,12,0.4,,18.00
+Northgate Dental,STR-POUCH-200,Sterilisation pouches (box of 200),6,4,10,0.3,,18.00
